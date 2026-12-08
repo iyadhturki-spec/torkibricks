@@ -1,0 +1,229 @@
+/**
+ * Challenge library. Every model here is original: none reproduces an official set or its
+ * instructions (spec: trademark and copyright rules). Models work with any 2-stud-wide
+ * building bricks.
+ *
+ * Coordinates are in studs. x runs to the right, y runs toward the viewer, z is the layer.
+ * `w` is the size along x, `d` the size along y. All pieces are full-height bricks.
+ */
+import type { BrickColor } from '@/design/tokens';
+
+export interface Brick {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  d: number;
+  color: BrickColor;
+}
+
+export interface Challenge {
+  id: string;
+  level: 1 | 2 | 3;
+  /** Translation key under `challenges.<id>`. */
+  bricks: Brick[];
+  /** Each step adds one or more bricks, by id, in build order. */
+  steps: string[][];
+}
+
+type B = [x: number, y: number, z: number, w: number, d: number, color: BrickColor];
+
+function model(id: string, level: 1 | 2 | 3, rows: B[], stepSizes?: number[]): Challenge {
+  const bricks = rows.map(([x, y, z, w, d, color], i) => ({ id: `${id}-${i + 1}`, x, y, z, w, d, color }));
+  const sizes = stepSizes ?? bricks.map(() => 1);
+  const steps: string[][] = [];
+  let i = 0;
+  for (const n of sizes) {
+    steps.push(bricks.slice(i, i + n).map((b) => b.id));
+    i += n;
+  }
+  if (i !== bricks.length) throw new Error(`Challenge ${id}: steps cover ${i} of ${bricks.length} bricks`);
+  return { id, level, bricks, steps };
+}
+
+export const CHALLENGES: Challenge[] = [
+  model('tower', 1, [
+    [0, 0, 0, 4, 2, 'green'],
+    [1, 0, 1, 2, 2, 'red'],
+    [1, 0, 2, 2, 2, 'yellow'],
+    [1, 0, 3, 2, 2, 'blue'],
+    [1, 0, 4, 2, 1, 'white'],
+  ]),
+  model('stairs', 1, [
+    [0, 0, 0, 4, 2, 'blue'],
+    [0, 0, 1, 3, 2, 'yellow'],
+    [0, 0, 2, 2, 2, 'red'],
+    [0, 0, 3, 1, 2, 'green'],
+  ]),
+  model('tree', 1, [
+    [1, 1, 0, 2, 2, 'brown'],
+    [1, 1, 1, 2, 2, 'brown'],
+    [0, 0, 2, 4, 4, 'green'],
+    [1, 1, 3, 2, 2, 'green'],
+    [0, 3, 3, 1, 1, 'red'],
+  ]),
+  model(
+    'bridge',
+    2,
+    [
+      [0, 0, 0, 2, 2, 'black'],
+      [4, 0, 0, 2, 2, 'black'],
+      [0, 0, 1, 2, 2, 'white'],
+      [4, 0, 1, 2, 2, 'white'],
+      [0, 0, 2, 6, 2, 'red'],
+      [0, 0, 3, 1, 2, 'yellow'],
+      [5, 0, 3, 1, 2, 'yellow'],
+    ],
+    [2, 2, 1, 2],
+  ),
+  model('boat', 2, [
+    [1, 0, 0, 4, 2, 'red'],
+    [0, 0, 1, 6, 2, 'white'],
+    [2, 0, 2, 2, 2, 'blue'],
+    [3, 0, 3, 1, 1, 'yellow'],
+    [3, 0, 4, 1, 1, 'yellow'],
+    [3, 0, 5, 2, 1, 'red'],
+  ]),
+  model(
+    'camel',
+    2,
+    [
+      [0, 0, 0, 1, 2, 'orange'],
+      [4, 0, 0, 1, 2, 'orange'],
+      [0, 0, 1, 1, 2, 'orange'],
+      [4, 0, 1, 1, 2, 'orange'],
+      [0, 0, 2, 6, 2, 'yellow'],
+      [1, 0, 3, 2, 2, 'yellow'],
+      [5, 0, 3, 1, 2, 'yellow'],
+      [5, 0, 4, 1, 2, 'yellow'],
+      [5, 0, 5, 2, 2, 'orange'],
+    ],
+    [2, 2, 1, 1, 1, 1, 1],
+  ),
+  model(
+    'rocket',
+    2,
+    [
+      [0, 1, 0, 1, 2, 'red'],
+      [3, 1, 0, 1, 2, 'red'],
+      [1, 1, 0, 2, 2, 'black'],
+      [1, 1, 1, 2, 2, 'white'],
+      [1, 1, 2, 2, 2, 'blue'],
+      [1, 1, 3, 2, 2, 'white'],
+      [1, 1, 4, 2, 2, 'red'],
+      [1, 1, 5, 1, 1, 'yellow'],
+    ],
+    [1, 2, 1, 1, 1, 1, 1],
+  ),
+  model(
+    'robot',
+    3,
+    [
+      [0, 0, 0, 2, 2, 'black'],
+      [4, 0, 0, 2, 2, 'black'],
+      [0, 0, 1, 2, 2, 'blue'],
+      [4, 0, 1, 2, 2, 'blue'],
+      [0, 0, 2, 6, 2, 'yellow'],
+      [1, 0, 3, 4, 2, 'red'],
+      [0, 0, 3, 1, 2, 'blue'],
+      [5, 0, 3, 1, 2, 'blue'],
+      [0, 0, 4, 6, 2, 'red'],
+      [2, 0, 5, 2, 2, 'white'],
+      [2, 0, 6, 1, 1, 'yellow'],
+    ],
+    [2, 2, 1, 1, 2, 1, 1, 1],
+  ),
+  model(
+    'lighthouse',
+    3,
+    [
+      [0, 0, 0, 4, 4, 'green'],
+      [1, 1, 1, 2, 2, 'red'],
+      [1, 1, 2, 2, 2, 'white'],
+      [1, 1, 3, 2, 2, 'red'],
+      [1, 1, 4, 2, 2, 'white'],
+      [0, 0, 5, 4, 4, 'black'],
+      [1, 1, 6, 2, 2, 'yellow'],
+      [1, 1, 7, 2, 2, 'red'],
+      [1, 1, 8, 1, 1, 'red'],
+    ],
+  ),
+  model(
+    'house',
+    3,
+    [
+      [0, 0, 0, 4, 1, 'yellow'],
+      [0, 3, 0, 4, 1, 'yellow'],
+      [0, 1, 0, 1, 2, 'yellow'],
+      [3, 1, 0, 1, 2, 'yellow'],
+      [0, 0, 1, 1, 4, 'white'],
+      [3, 0, 1, 1, 4, 'white'],
+      [1, 0, 1, 2, 1, 'blue'],
+      [1, 3, 1, 2, 1, 'white'],
+      [0, 0, 2, 4, 2, 'red'],
+      [0, 2, 2, 4, 2, 'red'],
+      [0, 0, 3, 1, 1, 'black'],
+    ],
+    [2, 2, 2, 2, 1, 1, 1],
+  ),
+];
+
+export function getChallenge(id: string): Challenge | undefined {
+  return CHALLENGES.find((c) => c.id === id);
+}
+
+export function bricksUpTo(challenge: Challenge, step: number): { brick: Brick; isNew: boolean }[] {
+  const byId = new Map(challenge.bricks.map((b) => [b.id, b]));
+  const out: { brick: Brick; isNew: boolean }[] = [];
+  challenge.steps.forEach((ids, i) => {
+    if (i > step) return;
+    for (const id of ids) {
+      const brick = byId.get(id);
+      if (brick) out.push({ brick, isNew: i === step });
+    }
+  });
+  return out;
+}
+
+/** "2x4" style size label, always smaller number first, as builders say it. */
+export function sizeLabel(brick: Brick): string {
+  const a = Math.min(brick.w, brick.d);
+  const b = Math.max(brick.w, brick.d);
+  return `${a}x${b}`;
+}
+
+/** Every brick must rest on the table or on another brick. Used by tests to vet new models. */
+export function unsupportedBricks(challenge: Challenge): Brick[] {
+  const placed: Brick[] = [];
+  const bad: Brick[] = [];
+  const byId = new Map(challenge.bricks.map((b) => [b.id, b]));
+  for (const ids of challenge.steps) {
+    const adding = ids.map((id) => byId.get(id)!).filter(Boolean);
+    for (const b of adding) {
+      if (b.z === 0) continue;
+      const supported = placed.some(
+        (p) => p.z === b.z - 1 && p.x < b.x + b.w && b.x < p.x + p.w && p.y < b.y + b.d && b.y < p.y + p.d,
+      );
+      if (!supported) bad.push(b);
+    }
+    placed.push(...adding);
+  }
+  return bad;
+}
+
+/** Bricks may not occupy the same space. */
+export function overlappingBricks(challenge: Challenge): [Brick, Brick][] {
+  const out: [Brick, Brick][] = [];
+  const bs = challenge.bricks;
+  for (let i = 0; i < bs.length; i++) {
+    for (let j = i + 1; j < bs.length; j++) {
+      const a = bs[i];
+      const b = bs[j];
+      if (a.z === b.z && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d) {
+        out.push([a, b]);
+      }
+    }
+  }
+  return out;
+}

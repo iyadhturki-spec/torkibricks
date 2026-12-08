@@ -1,56 +1,45 @@
-# Welcome to your Expo app 👋
+# TorkiBricks (working title)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A facilitator app for brick-building social skills clubs, for therapists, teachers and parents.
+Children build a model together in three jobs (Engineer, Parts Supplier, Builder) and swap jobs
+as they go. The app works with any building bricks and is not affiliated with any brick maker.
 
-## Get started
+Status: first working version. Runs in a browser; phone and tablet builds not yet made.
 
-1. Install dependencies
+## What it does today
 
-   ```bash
-   npm install
-   ```
+- Grown-up PIN, builders (nickname, Brickling avatar, age band, guardian consent), groups of 3 or 4
+- Six-part session: Hello, Plan, Build, Create, Tidy up, Goodbye
+- Build phase: job cards, step-by-step plan only the Engineer may see, automatic job swaps
+- One-tap notes on what a child did and how much help it took, with undo
+- End-of-session review, progress per builder (trends only after three sessions), level by peer vote
+- Word board for colour, size and position words
+- English and Arabic (right to left), ten original brick models drawn from data
+- All records stay on the device; deleting a builder deletes their records
 
-2. Start the app
+## Run it
 
-   ```bash
-   npx expo start
-   ```
+    npm install
+    npx expo start --web     # browser
+    npm test                 # unit tests
+    npm run typecheck
+    npm run export:web       # static web build into dist/
 
-In the output, you'll find options to open the app in a
+`tools/shoot.js` clicks through the whole flow in headless Chrome and saves screenshots.
+`tools/mkpreview.py dist out` makes the web build work when hosted in a sub-folder.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Layout
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+- `src/domain` rules with no UI: job rotation, session phases, observations, models, isometric drawing
+- `src/data` storage (SQLite + SQLCipher on devices, localStorage on web) and PIN hashing
+- `src/state` the app store
+- `src/design` tokens, components, Brickling and brick art
+- `src/features`, `src/app` screens (Expo Router)
+- `src/i18n` English and Arabic text
 
-## Get a fresh project
+## Not done yet
 
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- Encrypted storage is written but has never run on a real phone or tablet
+- Each child's own device joining by QR (needs a small relay server)
+- Store builds (EAS), icons and store listing, subscription
+- Academic Track (maths with bricks) is phase 2

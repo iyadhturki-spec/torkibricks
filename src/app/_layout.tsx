@@ -1,18 +1,59 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import {
+  BalooBhaijaan2_400Regular,
+  BalooBhaijaan2_500Medium,
+  BalooBhaijaan2_600SemiBold,
+  BalooBhaijaan2_700Bold,
+  BalooBhaijaan2_800ExtraBold,
+} from '@expo-google-fonts/baloo-bhaijaan-2';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { color } from '@/design';
+import { deviceLanguage, i18n, initI18n } from '@/i18n';
+import { useApp } from '@/state';
 
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    BalooBhaijaan2_400Regular,
+    BalooBhaijaan2_500Medium,
+    BalooBhaijaan2_600SemiBold,
+    BalooBhaijaan2_700Bold,
+    BalooBhaijaan2_800ExtraBold,
+  });
+  const hydrated = useApp((s) => s.hydrated);
+  const saved = useApp((s) => s.settings.language);
+  const language = saved ?? deviceLanguage();
+
+  useEffect(() => {
+    void useApp.getState().hydrate();
+  }, []);
+
+  if (hydrated && (!i18n.isInitialized || i18n.language !== language)) initI18n(language);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.documentElement.lang = language;
+      document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+    }
+  }, [language]);
+
+  const ready = fontsLoaded && hydrated;
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
+
+  if (!ready) return null;
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper }, animation: 'fade' }} />
+    </>
   );
 }

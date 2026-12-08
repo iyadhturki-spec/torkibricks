@@ -1,0 +1,101 @@
+// Drive the exported web build in headless Chrome and take screenshots of the main flow.
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const path = require('path');
+const out = path.join(__dirname, 'shots');
+const base = process.env.BASE || 'http://localhost:4173';
+const lang = process.env.APP_LANG || 'en';
+const size = (process.env.SIZE || '1180x820').split('x').map(Number);
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  const shot = async (name) => { await page.waitForTimeout(450); await page.screenshot({ path: path.join(out, `${process.env.TAG||''}${lang}-${name}.png`) }); };
+  const tap = async (id) => { await page.locator(`[data-testid="${id}"]:visible`).first().click(); };
+
+  await page.goto(base);
+  await page.waitForSelector('[data-testid="welcome-grownup"]', { timeout: 20000 });
+  if (lang === 'ar') { await tap('welcome-language'); }
+  await shot('01-welcome');
+  await tap('welcome-grownup');
+  await page.waitForSelector('[data-testid="key-1"]');
+  await shot('02-lock');
+  for (const k of ['1', '2', '3', '4', '1', '2', '3', '4']) { await tap(`key-${k}`); await page.waitForTimeout(250); }
+  await page.waitForSelector('[data-testid="home-builders"]:visible');
+  await shot('03-home-empty');
+
+  const kids = lang === 'ar' ? [['سارة', 'red'], ['عمر', 'blue'], ['ليان', 'yellow']] : [['Sami', 'red'], ['Noor', 'blue'], ['Zayd', 'yellow']];
+  await tap('home-builders');
+  for (const [name, avatar] of kids) {
+    await tap('learner-add');
+    await page.waitForSelector('[data-testid="learner-save"]:visible');
+    const inputs = page.locator('input');
+    await inputs.nth(0).fill(name);
+    await tap(`avatar-${avatar}`);
+    await inputs.nth(1).fill(lang === 'ar' ? 'أم ' + name : 'Parent of ' + name);
+    await page.getByRole('checkbox').first().click();
+    if (name === kids[0][0]) await shot('04-learner-form');
+    await tap('learner-save');
+    await page.waitForSelector('[data-testid="learner-add"]:visible');
+  }
+  await shot('05-learners');
+  await tap('header-back');
+  await page.waitForSelector('[data-testid="home-groups"]:visible');
+  await tap('home-groups');
+  await tap('group-add');
+  await page.locator('input').first().fill(lang === 'ar' ? 'نادي الثلاثاء' : 'Tuesday club');
+  for (const [name] of kids) await tap(`pick-${name}`);
+  await shot('06-group-new');
+  await tap('group-save');
+  await page.waitForTimeout(400);
+  await tap('header-back');
+  await page.waitForSelector('[data-testid="home-start"]:visible');
+  await shot('07-home');
+  await tap('home-start');
+  await page.waitForSelector('[data-testid="model-robot"]:visible');
+  await tap('model-robot');
+  await shot('08-setup');
+  await tap('session-go');
+  await page.waitForSelector('[data-testid="phase-next"]:visible');
+  await tap(`mood-${kids[0][0]}-calm`); await tap(`mood-${kids[1][0]}-okay`); await tap(`mood-${kids[2][0]}-wobbly`);
+  await shot('09-checkin');
+  await tap('phase-next');
+  await shot('10-plan');
+  await tap('phase-next');
+  await shot('11-build-hidden');
+  await tap('plan-toggle');
+  await shot('12-build-plan');
+  await tap('step-next'); await tap('step-next');
+  await shot('13-build-step3');
+  await tap('step-next');
+  await shot('14-swap');
+  if (await page.getByTestId('swap-done').count()) await tap('swap-done');
+  await tap(`notice-${kids[1][0]}`);
+  await shot('15-notice');
+  await tap('code-askedClarifying');
+  await shot('16-notice-prompt');
+  await tap('prompt-peer');
+  await shot('17-logged');
+  await tap('phase-next');
+  await shot('18-freestyle');
+  await tap('phase-next');
+  await shot('19-cleanup');
+  await tap('phase-next');
+  await tap('rate-builtWithOthers-often'); await tap('rate-tookTurns-prompted'); await tap('rate-negativeBehaviour-rarely');
+  await shot('20-farewell');
+  await tap('session-finish');
+  await page.waitForSelector('[data-testid="home-progress"]:visible');
+  await tap('home-progress');
+  await shot('21-progress');
+  await tap(`progress-${kids[1][0]}`);
+  await shot('22-progress-detail');
+  await page.goBack(); await page.goBack();
+  await page.waitForSelector('[data-testid="home-board"]:visible');
+  await tap('home-board');
+  await tap('color-red'); await tap('size-2x4'); await tap('pos-onTop');
+  await shot('23-board');
+  console.log(errors.length ? errors.join('\n') : 'no console errors');
+  await browser.close();
+})().catch((e) => { console.error('FAILED', e.message.split('\n').slice(0, 6).join('\n')); process.exit(1); });
