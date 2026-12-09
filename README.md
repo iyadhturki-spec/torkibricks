@@ -1,10 +1,16 @@
 # TorkiBricks (working title)
 
-A facilitator app for brick-building social skills clubs, for therapists, teachers and parents.
-Children build a model together in three jobs (Engineer, Parts Supplier, Builder) and swap jobs
-as they go. The app works with any building bricks and is not affiliated with any brick maker.
+A brick game a child opens and plays alone: Brick Islands. Each island has a big model to
+finish, and each short game won adds one brick. Every game trains one skill (copying a model,
+visual memory, spotting differences, counting, position words, patterns), graded in small steps.
+Not affiliated with any brick maker.
 
-Status: first working version. Runs in a browser; phone and tablet builds not yet made.
+Status: playable preview in a browser (two islands, 24 levels, a weekly timed challenge).
+Game code is in `src/game` (levels are data in `src/game/levels.ts`), screens in `src/app/index.tsx`,
+`src/app/island`, `src/app/play`, `src/app/skills.tsx`. `tools/play.js` plays it in headless Chrome.
+
+The earlier facilitator-led club version (below) is still in the code under `/club` but is on hold:
+the owner found it too complicated and wants solo play.
 
 ## What it does today
 

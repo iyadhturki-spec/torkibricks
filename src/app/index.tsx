@@ -1,43 +1,114 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { View } from 'react-native';
 
-import { Button, color, Screen, space, Txt } from '@/design';
-import { Wordmark } from '@/features/Wordmark';
+import { BrickView, Brickling, Button, Chunky, color, Icon, Screen, space, tone, Txt } from '@/design';
+import { ISLANDS, modelBricks, WEEKLY } from '@/game/levels';
+import { doneOnIsland, useGame } from '@/game/progress';
+import { clock } from '@/game/ui/format';
 import { useT } from '@/i18n';
 import { useApp } from '@/state';
 
-export default function Welcome() {
+/** The first screen: a map of islands. One tap and the child is playing. */
+export default function IslandMap() {
   const { t, language } = useT();
   const setLanguage = useApp((s) => s.setLanguage);
-  const unlocked = useApp((s) => s.unlocked);
+  const stars = useGame((s) => s.stars);
+  const weeklyBest = useGame((s) => s.bestMs[WEEKLY.id]);
 
   return (
-    <Screen contentStyle={{ justifyContent: 'center', alignItems: 'center', gap: space.xxl, paddingVertical: space.xxl }}>
-      <Wordmark />
-      <View style={{ alignItems: 'center', gap: space.md, alignSelf: 'center', maxWidth: 420, width: '100%' }}>
-        <Button
-          label={t('welcome.grownUp')}
-          icon="lock"
-          size="lg"
-          stretch
-          onPress={() => router.push(unlocked ? '/home' : '/lock')}
-          testID="welcome-grownup"
-        />
-        <Txt center tint={color.inkSoft} variant="small">
-          {t('welcome.grownUpHint')}
-        </Txt>
+    <Screen>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', direction: 'ltr' }}>
+          <Brickling tint="yellow" size={32} />
+          <Brickling tint="blue" size={42} />
+          <Brickling tint="red" size={32} mood="calm" />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt variant="heading" numberOfLines={1}>
+            {t('app.name')}
+          </Txt>
+          <Txt variant="small" tint={color.inkSoft} numberOfLines={1}>
+            {t('game.tagline')}
+          </Txt>
+        </View>
+        <Button label={t('game.language')} icon="globe" tone="card" onPress={() => setLanguage(language === 'ar' ? 'en' : 'ar')} testID="map-language" />
       </View>
-      <Button
-        label={t('welcome.language')}
-        icon="globe"
-        center
-        tone="card"
-        onPress={() => setLanguage(language === 'ar' ? 'en' : 'ar')}
-        testID="welcome-language"
-      />
-      <Txt center tint={color.inkFaint} variant="small" style={{ maxWidth: 360 }}>
-        {t('welcome.footer')}
+
+      <Txt variant="display" accessibilityRole="header">
+        {t('game.pick')}
       </Txt>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.lg }}>
+        {ISLANDS.map((island) => {
+          const done = doneOnIsland(stars, island.id);
+          const total = island.levels.length;
+          const tint = tone[island.soon ? 'quiet' : island.tone];
+          return (
+            <Chunky
+              key={island.id}
+              tone={island.soon ? 'quiet' : island.tone}
+              depth="lg"
+              round="xl"
+              onPress={island.soon ? undefined : () => router.push(`/island/${island.id}` as Href)}
+              testID={`island-${island.id}`}
+              style={{ flexGrow: 1, flexBasis: 260, minHeight: island.soon ? 120 : 250 }}
+              faceStyle={{ padding: space.lg, gap: space.sm }}>
+              {island.soon ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1 }}>
+                  <Icon name="lock" size={30} tint={color.inkSoft} />
+                  <View style={{ flex: 1 }}>
+                    <Txt variant="heading" tint={color.inkSoft}>
+                      {t(`game.islands.${island.id}`)}
+                    </Txt>
+                    <Txt variant="small" tint={color.inkSoft}>
+                      {t('game.soon')}
+                    </Txt>
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <View style={{ backgroundColor: tint.tint, borderRadius: 22, padding: space.sm, direction: 'ltr' }}>
+                    <BrickView
+                      items={island.build.map((brick, i) => ({ brick, isNew: false, ghost: i >= done }))}
+                      dimOld={false}
+                      height={150}
+                    />
+                  </View>
+                  <Txt variant="title" tint={tint.onFace}>
+                    {t(`game.islands.${island.id}`)}
+                  </Txt>
+                  <Txt variant="bodyBold" tint={tint.onFace}>
+                    {t('game.piecesOf', { done, total })}
+                  </Txt>
+                </>
+              )}
+            </Chunky>
+          );
+        })}
+      </View>
+
+      <Chunky tone="ink" depth="lg" round="xl" faceStyle={{ padding: space.lg, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.lg }}>
+        <View style={{ width: 150, backgroundColor: '#3A3558', borderRadius: 22, padding: space.sm, direction: 'ltr' }}>
+          <BrickView items={modelBricks(WEEKLY.model!).map((brick) => ({ brick, isNew: false }))} dimOld={false} height={110} />
+        </View>
+        <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
+          <Txt variant="label" tint={color.warn}>
+            {t('game.weekly.badge')}
+          </Txt>
+          <Txt variant="title" tint={color.white}>
+            {t('game.weekly.title')}
+          </Txt>
+          <Txt tint="#DCD9E6">{t('game.weekly.body')}</Txt>
+          {weeklyBest ? (
+            <Txt variant="bodyBold" tint={color.warn}>
+              {t('game.win.best', { time: clock(weeklyBest) })}
+            </Txt>
+          ) : null}
+        </View>
+        <Button label={t('game.weekly.play')} iconEnd="play" tone="warn" size="lg" onPress={() => router.push(`/play/${WEEKLY.id}` as Href)} testID="weekly-play" />
+      </Chunky>
+
+      <Button label={t('game.grownUps')} icon="chart" tone="card" center onPress={() => router.push('/skills' as Href)} testID="map-grownups" />
     </Screen>
   );
 }

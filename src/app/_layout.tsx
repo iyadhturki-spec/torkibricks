@@ -14,6 +14,7 @@ import { Platform } from 'react-native';
 
 import { color } from '@/design';
 import { deviceLanguage, i18n, initI18n } from '@/i18n';
+import { useGame } from '@/game/progress';
 import { useApp } from '@/state';
 
 void SplashScreen.preventAutoHideAsync();
@@ -32,6 +33,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     void useApp.getState().hydrate();
+    void useGame.getState().load();
   }, []);
 
   if (hydrated && (!i18n.isInitialized || i18n.language !== language)) initI18n(language);
@@ -43,7 +45,8 @@ export default function RootLayout() {
     }
   }, [language]);
 
-  const ready = fontsLoaded && hydrated;
+  const gameReady = useGame((s) => s.ready);
+  const ready = fontsLoaded && hydrated && gameReady;
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);

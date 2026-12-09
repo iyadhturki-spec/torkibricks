@@ -7,13 +7,15 @@ import { bounds, drawOrder, HEIGHT, openStuds, project, UNIT } from '@/domain/is
 import { brick as brickColors, color } from '../tokens';
 
 export interface BrickViewProps {
-  items: { brick: Brick; isNew: boolean }[];
+  items: { brick: Brick; isNew: boolean; ghost?: boolean }[];
   /** Fade bricks placed in earlier steps so the new ones stand out. */
   dimOld?: boolean;
   width?: number | `${number}%`;
   height?: number;
   /** Use a fixed frame (e.g. the whole model's bounds) so the picture does not jump between steps. */
   frame?: Brick[];
+  /** Draw at a shared scale: a box (in drawing units) centred on the model, so sizes can be compared. */
+  scaleBox?: { width: number; height: number };
 }
 
 function mix(hex: string, toward: string, amount: number): string {
@@ -34,10 +36,16 @@ const STUD_RY = UNIT * 0.21;
 const STUD_H = UNIT * 0.22;
 
 /** Draws a brick model in isometric view, entirely from data. No image files needed. */
-export function BrickView({ items, dimOld = true, width = '100%', height = 240, frame }: BrickViewProps) {
+export function BrickView({ items, dimOld = true, width = '100%', height = 240, frame, scaleBox }: BrickViewProps) {
   const ordered = useMemo(() => drawOrder(items), [items]);
   const all = useMemo(() => items.map((i) => i.brick), [items]);
-  const box = useMemo(() => bounds(frame ?? all), [frame, all]);
+  const box = useMemo(() => {
+    const own = bounds(frame ?? all);
+    if (!scaleBox) return own;
+    const width = Math.max(own.width, scaleBox.width);
+    const height = Math.max(own.height, scaleBox.height);
+    return { minX: own.minX - (width - own.width) / 2, minY: own.minY - (height - own.height) / 2, width, height };
+  }, [frame, all, scaleBox]);
   const anyNew = items.some((i) => i.isNew);
 
   return (
@@ -46,10 +54,10 @@ export function BrickView({ items, dimOld = true, width = '100%', height = 240, 
       height={height}
       viewBox={`${box.minX} ${box.minY} ${box.width} ${box.height}`}
       preserveAspectRatio="xMidYMid meet">
-      {ordered.map(({ brick: b, isNew }) => {
-        const faded = dimOld && anyNew && !isNew;
+      {ordered.map(({ brick: b, isNew, ghost }) => {
+        const faded = ghost || (dimOld && anyNew && !isNew);
         const base = brickColors[b.color];
-        const tintOf = (hex: string) => (faded ? mix(hex, color.paper, 0.62) : hex);
+        const tintOf = (hex: string) => (ghost ? mix(color.paperDeep, hex, 0.06) : faded ? mix(hex, color.paper, 0.62) : hex);
         const top = tintOf(base.top);
         const left = tintOf(base.side);
         const right = tintOf(base.dark);
@@ -62,7 +70,7 @@ export function BrickView({ items, dimOld = true, width = '100%', height = 240, 
         const Bb = project(b.x + b.w, b.y, b.z);
         const Cb = project(b.x + b.w, b.y + b.d, b.z);
         const Db = project(b.x, b.y + b.d, b.z);
-        const outline = isNew && dimOld ? { stroke: color.ink, strokeWidth: 1.4, strokeLinejoin: 'round' as const } : {};
+        const outline = ghost ? { stroke: color.inkFaint, strokeWidth: 1.2, strokeDasharray: '4 3', strokeLinejoin: 'round' as const } : isNew && dimOld ? { stroke: color.ink, strokeWidth: 1.4, strokeLinejoin: 'round' as const } : {};
         return (
           <G key={b.id}>
             <Polygon points={pts([D, C, Cb, Db])} fill={left} {...outline} />
