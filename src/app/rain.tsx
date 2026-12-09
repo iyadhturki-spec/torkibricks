@@ -1,64 +1,15 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, useWindowDimensions, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 import { storage } from '@/data/storage';
-import { brick as brickColors, Brickling, Button, Chunky, color, Header, Screen, space, Txt, type BrickColor } from '@/design';
+import { Brickling, Button, Chunky, color, Header, Screen, space, Txt } from '@/design';
 import { COLS, drop, fall, landingRow, ROWS, slide, start, stepMs, turn, type Rain } from '@/game/rain';
 import { cheer, click } from '@/game/sound';
+import { Glyph, Slice } from '@/game/ui/RainBits';
 import { useT } from '@/i18n';
 
 const BEST = 'rain.best';
-
-/** One stud-wide slice of a brick, seen from the front. Neighbours of the same brick join up. */
-function Slice({ size, tint, joinLeft, joinRight, stud, ghost }: { size: number; tint: BrickColor; joinLeft: boolean; joinRight: boolean; stud: boolean; ghost?: boolean }) {
-  const c = brickColors[tint];
-  const r = size * 0.2;
-  return (
-    <View style={{ width: size, height: size, opacity: ghost ? 0.28 : 1 }}>
-      {stud ? (
-        <View
-          style={{
-            position: 'absolute',
-            top: -size * 0.16,
-            left: size * 0.22,
-            width: size * 0.56,
-            height: size * 0.22,
-            borderTopLeftRadius: size * 0.08,
-            borderTopRightRadius: size * 0.08,
-            backgroundColor: c.stud,
-          }}
-        />
-      ) : null}
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: c.side,
-          borderTopLeftRadius: joinLeft ? 0 : r,
-          borderBottomLeftRadius: joinLeft ? 0 : r,
-          borderTopRightRadius: joinRight ? 0 : r,
-          borderBottomRightRadius: joinRight ? 0 : r,
-          marginLeft: joinLeft ? 0 : 1,
-          marginRight: joinRight ? 0 : 1,
-          marginTop: 1,
-          overflow: 'hidden',
-        }}>
-        <View style={{ height: '78%', backgroundColor: c.top }}>
-          <View style={{ height: '22%', marginTop: '10%', marginHorizontal: joinLeft && joinRight ? 0 : '12%', backgroundColor: c.stud, opacity: 0.55, borderRadius: 4 }} />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function Glyph({ d }: { d: string }) {
-  return (
-    <Svg width={30} height={30} viewBox="0 0 24 24">
-      <Path d={d} stroke={color.ink} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </Svg>
-  );
-}
 
 export default function BrickRain() {
   const { t } = useT();

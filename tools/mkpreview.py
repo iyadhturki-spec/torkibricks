@@ -26,7 +26,7 @@ for f, n in names.items():
 html = open(os.path.join(src, 'index.html'), encoding='utf8').read()
 scripts = re.findall(r'<script src="/_expo/static/js/web/([^"]+)" defer></script>', html)
 html = re.sub(r'<script src="/_expo[^>]+></script>', '', html)
-html = html.replace('<link rel="icon" href="/favicon.ico"/>', '').replace('httpEquiv="X-UA-Compatible" content="IE=edge"', 'name="claude:search" content="Preview of TorkiBricks, a facilitator app for brick-building social skills clubs. Set a grown-up PIN, add builders and a group, then run a six-part session with rotating Engineer, Supplier and Builder jobs. Playful rounded design in English and Arabic."')
+html = html.replace('<link rel="icon" href="/favicon.ico"/>', '').replace('httpEquiv="X-UA-Compatible" content="IE=edge"', 'name="claude:search" content="Preview of TorkiBricks, a brick game for children: island levels, a 3D building table, Brick Rain with pictures to follow, and a story mode. Playful rounded design in English and Arabic."')
 shim = '''<script>
 window.__BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
 try { history.replaceState(null, '', '/'); } catch (e) { window.__NAV_FAIL = String(e); }

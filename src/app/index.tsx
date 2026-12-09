@@ -128,7 +128,7 @@ export default function IslandMap() {
         {(
           [
             ['go', '/free', 'map-free', 'game.b3d.free', 'game.b3d.freeBody', 'house'],
-            ['stop', '/rain', 'map-rain', 'game.rain.title', 'game.rain.body', 'stairs'],
+            ['stop', '/pictures', 'map-rain', 'game.rain.title', 'game.rain.body', 'stairs'],
           ] as const
         ).map(([toneName, href, testID, title, body, picture]) => (
           <Chunky
