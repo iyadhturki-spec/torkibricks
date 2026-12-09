@@ -14,6 +14,8 @@ export interface Builder3DProps {
   fixed?: Brick[];
   water?: { x: number; y: number }[];
   actors?: { id: string; tint: BrickColor; x: number; y: number; layer: number }[];
+  /** Places where a character stands: no brick may be put on them. */
+  blocked?: { x: number; y: number; layer: number }[];
   /** Change `key` to send a character along a path; `onWalkDone` fires when it arrives. */
   walk?: { key: number; actorId: string; path: { x: number; y: number; layer: number }[] } | null;
   onWalkDone?: () => void;

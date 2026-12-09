@@ -25,7 +25,7 @@ function Arrow({ turn }: { turn: number }) {
 }
 
 /** The 3D building table with its controls: choose a piece, turn it, tap where it goes. */
-export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone }: Builder3DProps) {
+export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked }: Builder3DProps) {
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<BrickScene | null>(null);
@@ -36,20 +36,31 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   const [piece, setPiece] = useState<Piece>({ color: colors[0], w: sizes[0][1], d: sizes[0][0] });
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // The brick that was just put down, so the scene can let it fall and settle once.
+  const dropped = useRef<string | null>(null);
+  const [carried, setCarried] = useState<Brick[] | null>(null);
 
   // The scene's event handlers must always see the latest state.
   const land = fixed ?? NO_LAND;
-  const live = useRef({ bricks, mode, piece, picked, locked, land });
-  live.current = { bricks, mode, piece, picked, locked, land };
+  const live = useRef({ bricks, mode, piece, picked, locked, land, blocked });
+  live.current = { bricks, mode, piece, picked, locked, land, blocked };
+  /** A brick may not land on a character: not on his feet, not on his head. */
+  const clear = useCallback((spot: { x: number; y: number; z: number; w: number; d: number }) => {
+    const hit = (live.current.blocked ?? []).some(
+      (c) => c.x >= spot.x && c.x < spot.x + spot.w && c.y >= spot.y && c.y < spot.y + spot.d && (spot.z === c.layer || spot.z === c.layer + 1),
+    );
+    if (hit) {
+      nope();
+      setCarried(null);
+      setNote('busy');
+    }
+    return !hit;
+  }, []);
   const walked = useRef(onWalkDone);
   walked.current = onWalkDone;
 
   const changed = useRef(onChange);
   changed.current = onChange;
-
-  // The brick that was just put down, so the scene can let it fall and settle once.
-  const dropped = useRef<string | null>(null);
-  const [carried, setCarried] = useState<Brick[] | null>(null);
 
   const commit = useCallback((next: Brick[], pick: string | null, placed = true) => {
     setPast((p) => [...p.slice(-30), live.current.bricks]);
@@ -96,6 +107,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         if (!b || !hit) return setCarried(null);
         const spot = landing([...s.land, ...s.bricks], b, hit, id);
         if (spot.x === b.x && spot.y === b.y && spot.z === b.z) return setCarried(null);
+        if (!clear(spot)) return;
         commit(s.bricks.map((x) => (x.id === id ? { ...b, ...spot } : x)), id);
       },
       onHover: (hit: Pointed | null) => {
@@ -112,7 +124,9 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         const hit = isLand(tapped.brickId) ? { ...tapped, brickId: undefined } : tapped;
         if (s.mode === 'add') {
           const id = newId();
-          commit([...s.bricks, { id, ...landing([...s.land, ...s.bricks], s.piece, hit) }], id);
+          const spot = landing([...s.land, ...s.bricks], s.piece, hit);
+          if (!clear(spot)) return;
+          commit([...s.bricks, { id, ...spot }], id);
           return;
         }
         // Move mode: tap a brick to pick it up, then tap where it should go.
@@ -130,6 +144,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         const b = s.bricks.find((x) => x.id === s.picked);
         if (!b || hit.brickId === b.id) return;
         const spot = landing([...s.land, ...s.bricks], b, hit, b.id);
+        if (!clear(spot)) return;
         commit(s.bricks.map((x) => (x.id === b.id ? { ...b, ...spot } : x)), b.id);
         scene.setGhost(null);
       },
@@ -139,7 +154,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       scene.dispose();
       sceneRef.current = null;
     };
-  }, [commit]);
+  }, [commit, clear]);
 
   useEffect(() => {
     sceneRef.current?.setBricks(carried ?? bricks, picked, carried ? null : dropped.current);
@@ -175,6 +190,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     const world = [...land, ...bricks];
     const next = replaced(world, pickedBrick.id, { dx: dx * sign, dy: dy * sign });
     if (next === world) return setNote('stuck');
+    if (!clear(next.find((b) => b.id === pickedBrick.id)!)) return;
     commit(next.filter((b) => !isLand(b.id)), pickedBrick.id);
   };
   const turnPiece = () => {
@@ -182,6 +198,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       const world = [...land, ...bricks];
       const next = replaced(world, pickedBrick.id, { turn: true });
       if (next === world) return setNote('stuck');
+      if (!clear(next.find((b) => b.id === pickedBrick.id)!)) return;
       commit(next.filter((b) => !isLand(b.id)), pickedBrick.id);
     }
     setPiece(turned(piece));
@@ -201,7 +218,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   };
 
   const sameSize = (s: [number, number]) => Math.min(piece.w, piece.d) === s[0] && Math.max(piece.w, piece.d) === s[1];
-  const hint = note === 'stuck' ? t('game.b3d.stuck') : mode === 'add' ? t('game.b3d.addHint') : pickedBrick ? t('game.b3d.moveHint2') : t('game.b3d.moveHint');
+  const hint = note === 'busy' ? t('game.b3d.busy') : note === 'stuck' ? t('game.b3d.stuck') : mode === 'add' ? t('game.b3d.addHint') : pickedBrick ? t('game.b3d.moveHint2') : t('game.b3d.moveHint');
 
   return (
     <View style={{ gap: space.md }}>

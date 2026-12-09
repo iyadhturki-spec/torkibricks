@@ -22,7 +22,7 @@ function StoryScene({ id }: { id: string }) {
   const win = useGame((s) => s.win);
   const [built, setBuilt] = useState<Brick[]>([]);
   const [walk, setWalk] = useState<{ key: number; actorId: string; path: { x: number; y: number; layer: number }[] } | null>(null);
-  const [arrived, setArrived] = useState<{ x: number; y: number } | null>(null);
+  const [arrived, setArrived] = useState<{ x: number; y: number; layer: number } | null>(null);
   const [done, setDone] = useState(false);
   const walking = useRef(false);
 
@@ -48,15 +48,15 @@ function StoryScene({ id }: { id: string }) {
     };
   }, []);
 
+  // Characters stand on the land they started on; only walking changes that.
   const actors = useMemo(() => {
     if (!scene) return [];
-    const all = [...scene.land, ...built];
-    const torki = arrived ?? scene.torki;
+    const torki = arrived ?? { ...scene.torki, layer: heightAt(scene.land, scene.torki.x, scene.torki.y) };
     return [
-      { id: 'torki', tint: 'blue' as const, ...torki, layer: heightAt(all, torki.x, torki.y) },
-      { id: 'friend', tint: 'yellow' as const, ...scene.friend, layer: heightAt(all, scene.friend.x, scene.friend.y) },
+      { id: 'torki', tint: 'blue' as const, ...torki },
+      { id: 'friend', tint: 'yellow' as const, ...scene.friend, layer: heightAt(scene.land, scene.friend.x, scene.friend.y) },
     ];
-  }, [scene, built, arrived]);
+  }, [scene, arrived]);
 
   if (!scene) {
     return (
@@ -70,7 +70,7 @@ function StoryScene({ id }: { id: string }) {
   const next = STORY[STORY.findIndex((s) => s.id === scene.id) + 1];
   const onWalkDone = () => {
     const last = walk?.path[walk.path.length - 1];
-    if (last) setArrived({ x: last.x, y: last.y });
+    if (last) setArrived(last);
     cheer();
     win(`story-${scene.id}`, 3);
     setTimeout(() => setDone(true), 900);
@@ -124,6 +124,7 @@ function StoryScene({ id }: { id: string }) {
         fixed={scene.land}
         water={scene.water}
         actors={actors}
+        blocked={actors}
         walk={walk}
         onWalkDone={onWalkDone}
         onChange={setBuilt}

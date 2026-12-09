@@ -45,6 +45,26 @@ describe('Story scenes', () => {
     expect(findPath(scene, built)).not.toBeNull();
   });
 
+  it('a brick hanging over Torki is a roof, not a lift', () => {
+    const scene = getScene('cliff')!;
+    // Steps built in the air from the cliff top, reaching out over Torki's head.
+    let built = put(scene, [], 4, 2, 3, 5); // on the cliff edge, overhanging
+    built = put(scene, built, 4, 2, 6, 5); // on top of that, out over Torki at (9, 6)
+    expect(built[0].z).toBe(3);
+    expect(built[1].z).toBe(4);
+    expect(heightAt([...scene.land, ...built], scene.torki.x, scene.torki.y)).toBe(5);
+    expect(findPath(scene, built)).toBeNull();
+  });
+
+  it('walks under a bridge that is high enough', () => {
+    const scene = getScene('river')!;
+    // A stepping stone, and a brick lying across the bank high above the path: still fine.
+    let built = put(scene, [], 2, 2, 5, 5);
+    expect(findPath(scene, built)).not.toBeNull();
+    built = [...built, { id: 'roof', x: 1, y: 6, z: 3, w: 3, d: 1, color: 'red' as const }];
+    expect(findPath(scene, built)).not.toBeNull();
+  });
+
   it('walks only in single hops, never through water', () => {
     const scene = getScene('hill')!;
     const built = put(scene, put(scene, [], 4, 2, 5, 5), 2, 2, 3, 5);

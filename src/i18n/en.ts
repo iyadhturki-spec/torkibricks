@@ -402,6 +402,7 @@ export const en = {
       moveHint: 'Tap a brick to pick it up.',
       moveHint2: 'Tap where it should go, or use the arrows.',
       stuck: 'Take the bricks on top off first.',
+      busy: 'Not on top of a friend! Pick another spot.',
       noWebgl: 'This device cannot show the 3D table.',
       noView: 'The 3D table is coming to phones with the first store build.',
       right: '{{n}} of {{total}} bricks in place',

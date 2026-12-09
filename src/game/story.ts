@@ -91,45 +91,55 @@ export function heightAt(bricks: Brick[], x: number, y: number): number {
 }
 
 /**
- * The shortest way from Torki to his friend, hopping one cell at a time. He can climb or
- * drop one layer per hop and cannot stand in open water. Returns null when there is no way yet.
+ * The shortest way from Torki to his friend, hopping one cell at a time. He stands on the
+ * plate or on top of a brick, can climb or drop one layer per hop, cannot stand in open
+ * water, and needs free space where he stands. A brick hanging in the air above him is a
+ * roof, not a floor: he only gets onto it by climbing. Returns null when there is no way yet.
  */
 export function findPath(scene: StoryScene, built: Brick[]): (Spot & { layer: number })[] | null {
   const all = [...scene.land, ...built];
   const wet = new Set(scene.water.map((s) => `${s.x},${s.y}`));
-  const height: number[][] = [];
-  for (let x = 0; x < PLATE; x++) {
-    height.push([]);
-    for (let y = 0; y < PLATE; y++) height[x].push(heightAt(all, x, y));
+  // filled[x][y] = the layers a brick occupies in that cell.
+  const filled: Set<number>[][] = Array.from({ length: PLATE }, () => Array.from({ length: PLATE }, () => new Set<number>()));
+  for (const b of all) {
+    for (let x = Math.max(0, b.x); x < Math.min(PLATE, b.x + b.w); x++) {
+      for (let y = Math.max(0, b.y); y < Math.min(PLATE, b.y + b.d); y++) filled[x][y].add(b.z);
+    }
   }
-  const ok = (x: number, y: number) => x >= 0 && y >= 0 && x < PLATE && y < PLATE && !(height[x][y] === 0 && wet.has(`${x},${y}`));
-  const key = (s: Spot) => s.x * PLATE + s.y;
-  const from = new Map<number, number>();
-  const queue: Spot[] = [scene.torki];
-  from.set(key(scene.torki), -1);
+  /** Can he stand in this cell with his feet at this layer? */
+  const floor = (x: number, y: number, layer: number) => {
+    if (x < 0 || y < 0 || x >= PLATE || y >= PLATE || filled[x][y].has(layer)) return false;
+    return layer === 0 ? !wet.has(`${x},${y}`) : filled[x][y].has(layer - 1);
+  };
+  const landHeight = (s: Spot) => heightAt(scene.land, s.x, s.y);
+  const start = { ...scene.torki, layer: landHeight(scene.torki) };
+  const goal = { ...scene.friend, layer: landHeight(scene.friend) };
+  if (!floor(start.x, start.y, start.layer) || !floor(goal.x, goal.y, goal.layer)) return null;
+
+  type Node = Spot & { layer: number };
+  const key = (n: Node) => `${n.x},${n.y},${n.layer}`;
+  const from = new Map<string, Node | null>([[key(start), null]]);
+  const queue: Node[] = [start];
   while (queue.length > 0) {
     const here = queue.shift()!;
-    if (here.x === scene.friend.x && here.y === scene.friend.y) break;
+    if (key(here) === key(goal)) break;
     for (const [dx, dy] of [
       [1, 0],
       [0, 1],
       [0, -1],
       [-1, 0],
     ]) {
-      const next = { x: here.x + dx, y: here.y + dy };
-      if (!ok(next.x, next.y) || from.has(key(next))) continue;
-      if (Math.abs(height[next.x][next.y] - height[here.x][here.y]) > 1) continue;
-      from.set(key(next), key(here));
-      queue.push(next);
+      for (const dl of [0, 1, -1]) {
+        const next = { x: here.x + dx, y: here.y + dy, layer: here.layer + dl };
+        if (next.layer < 0 || from.has(key(next)) || !floor(next.x, next.y, next.layer)) continue;
+        from.set(key(next), here);
+        queue.push(next);
+      }
     }
   }
-  if (!from.has(key(scene.friend))) return null;
-  const path: (Spot & { layer: number })[] = [];
-  for (let k = key(scene.friend); k !== -1; k = from.get(k)!) {
-    const x = Math.floor(k / PLATE);
-    const y = k % PLATE;
-    path.unshift({ x, y, layer: height[x][y] });
-  }
+  if (!from.has(key(goal))) return null;
+  const path: Node[] = [];
+  for (let n: Node | null = goal; n; n = from.get(key(n)) ?? null) path.unshift(n);
   // Stop one cell short: Torki stands next to his friend, not on top of him.
   return path.slice(0, -1);
 }
