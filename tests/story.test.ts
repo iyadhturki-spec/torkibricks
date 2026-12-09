@@ -1,10 +1,12 @@
 import type { Brick } from '@/domain/challenges';
-import { landing } from '@/game/build3d';
+import { landing, topUnder } from '@/game/build3d';
 import { matchesGoal } from '@/game/build3d';
 import { findPath, getScene, heightAt, helperPath, STORY, truckStart } from '@/game/story';
 
 const put = (scene: (typeof STORY)[number], built: Brick[], w: number, d: number, x: number, y: number): Brick[] => {
-  const spot = landing([...scene.land, ...built], { color: 'red', w, d }, { x: x + w / 2, y: y + d / 2 });
+  const all = [...scene.land, ...built];
+  // The child taps the highest thing under the brick, as a finger from above would.
+  const spot = landing(all, { color: 'red', w, d }, { x: x + w / 2, y: y + d / 2, brickId: topUnder(all, { x, y, w, d })?.id });
   return [...built, { id: `u${built.length}`, ...spot }];
 };
 

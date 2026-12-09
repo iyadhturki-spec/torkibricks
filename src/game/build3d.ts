@@ -36,23 +36,69 @@ export function landingLayer(bricks: Brick[], foot: { x: number; y: number; w: n
 }
 
 /**
- * Where a piece goes when the child points at a spot (in stud units, may be fractional).
- * The piece is centred on the spot, snapped to the studs, and dropped.
+ * Where a brick comes to rest when it is put in at a given height: if that layer is taken
+ * it goes up until there is room, then it sinks until something holds it. So a brick slid
+ * in at ground level goes UNDER a bridge, and one put on top of the bridge stays on top.
  */
-export function landing(bricks: Brick[], piece: Piece, spot: { x: number; y: number }, ignoreId?: string): Omit<Brick, 'id'> {
-  const at = clampToPlate(Math.round(spot.x - piece.w / 2), Math.round(spot.y - piece.d / 2), piece.w, piece.d);
-  const foot = { ...at, w: piece.w, d: piece.d };
-  return { ...foot, z: landingLayer(bricks, foot, ignoreId), color: piece.color };
+export function settleLayer(bricks: Brick[], foot: { x: number; y: number; w: number; d: number }, from: number, ignoreId?: string): number {
+  const taken = (z: number) => bricks.some((b) => b.id !== ignoreId && b.z === z && overlaps(b, foot));
+  let z = Math.max(0, from);
+  while (taken(z)) z++;
+  while (z > 0 && !taken(z - 1)) z--;
+  return z;
 }
 
-/** A brick can be picked up only when nothing rests on it. */
+/**
+ * Where a piece goes when the child points at a spot (in stud units, may be fractional).
+ * The piece is centred on the spot and snapped to the studs. It goes in at the height of
+ * what the finger points at: the plate, or the top of the brick named by `brickId`.
+ * To stack, point at the top of a brick; pointing beside a brick puts the piece beside it.
+ */
+export function landing(bricks: Brick[], piece: Piece, spot: { x: number; y: number; brickId?: string; side?: boolean }, ignoreId?: string): Omit<Brick, 'id'> {
+  const at = clampToPlate(Math.round(spot.x - piece.w / 2), Math.round(spot.y - piece.d / 2), piece.w, piece.d);
+  const under = spot.brickId && spot.brickId !== ignoreId ? bricks.find((b) => b.id === spot.brickId) : undefined;
+  // Touching the side of a brick means "beside it, at its level"; touching its top means "on it".
+  const height = under ? under.z + (spot.side ? 0 : 1) : 0;
+  const taken = (x: number, y: number) => bricks.some((b) => b.id !== ignoreId && b.z === height && overlaps(b, { x, y, w: piece.w, d: piece.d }));
+  let best = at;
+  if (taken(at.x, at.y)) {
+    // A neighbour is in the way at this height. Rather than climb onto it, shift a little so
+    // the brick sits NEXT to it, as long as it still covers the stud under the finger.
+    const px = Math.max(0, Math.min(PLATE - 1, Math.floor(spot.x)));
+    const py = Math.max(0, Math.min(PLATE - 1, Math.floor(spot.y)));
+    let bestShift = Infinity;
+    for (let x = Math.max(0, px - piece.w + 1); x <= Math.min(PLATE - piece.w, px); x++) {
+      for (let y = Math.max(0, py - piece.d + 1); y <= Math.min(PLATE - piece.d, py); y++) {
+        const shift = Math.abs(x - at.x) + Math.abs(y - at.y);
+        if (shift < bestShift && !taken(x, y)) {
+          bestShift = shift;
+          best = { x, y };
+        }
+      }
+    }
+  }
+  const foot = { ...best, w: piece.w, d: piece.d };
+  return { ...foot, z: settleLayer(bricks, foot, height, ignoreId), color: piece.color };
+}
+
+/** The highest brick under a footprint: what a finger coming straight down on that area touches first. */
+export function topUnder(bricks: Brick[], foot: { x: number; y: number; w: number; d: number }): Brick | undefined {
+  return bricks.filter((b) => overlaps(b, foot)).sort((a, b) => b.z - a.z)[0];
+}
+
+/**
+ * A brick can be picked up when nothing needs it to stand. A brick lying under a bridge is
+ * free as long as the bridge has two other bricks to rest on (its legs).
+ */
 export function isFree(bricks: Brick[], id: string): boolean {
   const b = bricks.find((x) => x.id === id);
   if (!b) return false;
-  return !bricks.some((o) => o.id !== id && o.z === b.z + 1 && overlaps(o, b));
+  return bricks
+    .filter((o) => o.id !== id && o.z === b.z + 1 && overlaps(o, b))
+    .every((o) => bricks.filter((u) => u.id !== id && u.z === b.z && overlaps(u, o)).length >= 2);
 }
 
-/** Move a free brick by whole studs, or turn it; it drops again at the new place. */
+/** Move a free brick by whole studs, or turn it. It slides at its own height, so it can go under a bridge. */
 export function replaced(bricks: Brick[], id: string, change: { dx?: number; dy?: number; turn?: boolean }): Brick[] {
   const b = bricks.find((x) => x.id === id);
   if (!b || !isFree(bricks, id)) return bricks;
@@ -60,7 +106,7 @@ export function replaced(bricks: Brick[], id: string, change: { dx?: number; dy?
   const d = change.turn ? b.w : b.d;
   const at = clampToPlate(b.x + (change.dx ?? 0), b.y + (change.dy ?? 0), w, d);
   const foot = { ...at, w, d };
-  const moved: Brick = { ...b, ...foot, z: landingLayer(bricks, foot, id) };
+  const moved: Brick = { ...b, ...foot, z: settleLayer(bricks, foot, b.z, id) };
   return bricks.map((x) => (x.id === id ? moved : x));
 }
 

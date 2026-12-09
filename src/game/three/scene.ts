@@ -40,6 +40,8 @@ export interface Pointed {
   y: number;
   /** The brick under the finger, if any. */
   brickId?: string;
+  /** The finger touches the side of that brick, not its top. */
+  side?: boolean;
 }
 
 export interface SceneEvents {
@@ -779,8 +781,10 @@ export class BrickScene {
     const p = hit.point.clone();
     // On the side of a brick, step just outside it so the new piece lands beside it.
     const normal = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld);
-    if (normal && Math.abs(normal.y) < 0.5) p.addScaledVector(normal, 0.5);
+    const side = Boolean(normal && Math.abs(normal.y) < 0.5);
+    if (normal && side) p.addScaledVector(normal, 0.5);
     return {
+      side,
       x: p.x + PLATE / 2,
       y: p.z + PLATE / 2,
       brickId: owner?.userData.brickId as string | undefined,
