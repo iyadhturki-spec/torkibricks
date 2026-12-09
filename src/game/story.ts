@@ -13,20 +13,21 @@ export interface Spot {
   y: number;
 }
 
-export type StoryWorld = 'journey' | 'rescue' | 'jungle';
-export const WORLDS: StoryWorld[] = ['journey', 'rescue', 'jungle'];
-export type HelperKind = 'firefighter' | 'police' | 'gorilla' | 'monkey';
+export type StoryWorld = 'journey' | 'rescue' | 'jungle' | 'pond' | 'ice';
+export const WORLDS: StoryWorld[] = ['journey', 'rescue', 'jungle', 'pond', 'ice'];
+export type HelperKind = 'firefighter' | 'police' | 'gorilla' | 'monkey' | 'duck' | 'penguin';
 
 export interface StoryScene {
   id: string;
   world: StoryWorld;
   /**
    * A helper with one ability: the firefighter puts out fire, the police officer stops traffic,
-   * the gorilla pushes rocks away, the monkey climbs two layers in one hop and unties the rope.
+   * the gorilla pushes rocks away, the monkey climbs two layers in one hop and unties the rope,
+   * the duck swims and unties the raft, the penguin slides over the ice until something stops it.
    */
   helper?: { kind: HelperKind; at: Spot };
   /** Something Torki will not pass until the helper has dealt with it. */
-  hazard?: { kind: 'fire' | 'traffic' | 'rock' | 'rope'; cells: Spot[]; cars?: Spot[] };
+  hazard?: { kind: 'fire' | 'traffic' | 'rock' | 'rope' | 'ice'; cells: Spot[]; cars?: Spot[] };
   /** Land that appears once the helper has done the job: the vine ladder the monkey lets down. */
   reward?: Brick[];
   /** The helper needs a vehicle first: the child builds it from this model. */
@@ -224,6 +225,89 @@ export const STORY: StoryScene[] = [
       [2, 4],
     ],
   },
+  {
+    // The Pond. The water is too wide for bricks; the duck swims over and unties the raft.
+    id: 'pond',
+    world: 'pond',
+    land: [
+      block('p1', 8, 0, 0, 4, 12, 'green'),
+      block('p2', 0, 0, 0, 4, 12, 'green'),
+      block('p3', 9, 0, 1, 3, 3, 'brown'),
+      block('p4', 9, 0, 2, 3, 3, 'green'),
+    ],
+    water: strip(4, 7),
+    torki: { x: 10, y: 8 },
+    friend: { x: 1, y: 5 },
+    helper: { kind: 'duck', at: { x: 10, y: 1 } },
+    hazard: { kind: 'rope', cells: [{ x: 3, y: 6 }] },
+    reward: [block('pr', 4, 6, 0, 4, 2, 'brown')],
+    colors: ['red', 'orange', 'white'],
+    sizes: [
+      [1, 2],
+      [2, 2],
+    ],
+  },
+  {
+    // The raft is tied up on a high ledge: the duck needs a step on the far bank.
+    id: 'ledge',
+    world: 'pond',
+    land: [
+      block('l1', 8, 0, 0, 4, 12, 'green'),
+      block('l2', 0, 0, 0, 4, 12, 'green'),
+      block('l3', 0, 0, 1, 4, 5, 'brown'),
+      block('l4', 0, 0, 2, 4, 5, 'green'),
+    ],
+    water: strip(4, 7),
+    torki: { x: 10, y: 8 },
+    friend: { x: 1, y: 9 },
+    helper: { kind: 'duck', at: { x: 9, y: 3 } },
+    hazard: { kind: 'rope', cells: [{ x: 3, y: 4 }] },
+    reward: [block('lr', 4, 8, 0, 4, 2, 'brown')],
+    colors: ['red', 'orange', 'white'],
+    sizes: [
+      [1, 2],
+      [2, 2],
+    ],
+  },
+  {
+    // Ice land. The friend is in the igloo behind a block of ice. The penguin slides until something stops him.
+    id: 'slide',
+    world: 'ice',
+    land: [block('i1', 0, 0, 0, 12, 12, 'white'), block('i2', 0, 5, 1, 3, 1, 'blue'), block('i3', 0, 7, 1, 3, 1, 'blue')],
+    water: [],
+    torki: { x: 9, y: 9 },
+    friend: { x: 1, y: 6 },
+    helper: { kind: 'penguin', at: { x: 10, y: 2 } },
+    hazard: { kind: 'ice', cells: [{ x: 2, y: 6 }] },
+    colors: ['red', 'yellow', 'purple'],
+    sizes: [
+      [1, 1],
+      [1, 2],
+    ],
+  },
+  {
+    // A hole in the ice stops the easy way: two stoppers are needed.
+    id: 'hole',
+    world: 'ice',
+    land: [
+      block('o1', 0, 0, 0, 12, 3, 'white'),
+      block('o2', 0, 3, 0, 6, 1, 'white'),
+      block('o3', 7, 3, 0, 5, 1, 'white'),
+      block('o4', 0, 4, 0, 12, 8, 'white'),
+      block('o5', 0, 2, 1, 3, 1, 'blue'),
+      block('o6', 0, 4, 1, 3, 1, 'blue'),
+    ],
+    water: [{ x: 6, y: 3 }],
+    torki: { x: 11, y: 6 },
+    friend: { x: 1, y: 3 },
+    helper: { kind: 'penguin', at: { x: 9, y: 9 } },
+    hazard: { kind: 'ice', cells: [{ x: 2, y: 3 }] },
+    colors: ['red', 'yellow', 'purple'],
+    sizes: [
+      [1, 1],
+      [1, 2],
+    ],
+  },
 ];
 
 export const getScene = (id: string) => STORY.find((s) => s.id === id);
@@ -242,8 +326,8 @@ type Node = Spot & { layer: number };
 /** The fixed land of a scene; the reward (a vine ladder) is part of it once the helper is done. */
 export const landOf = (scene: StoryScene, cleared: boolean): Brick[] => (cleared && scene.reward ? [...scene.land, ...scene.reward] : scene.land);
 
-/** Breadth-first search over places one can stand, hopping one cell and at most one layer at a time. */
-function search(scene: StoryScene, built: Brick[], from: Spot, isGoal: (n: Node) => boolean, banned: Spot[], climb = 1): Node[] | null {
+/** Builds the test "can one stand in this cell with feet at this layer?". Swimmers may also be in open water. */
+function floorOf(scene: StoryScene, built: Brick[], banned: Spot[], swim = false) {
   const all = [...scene.land, ...built];
   const wet = new Set(scene.water.map((s) => `${s.x},${s.y}`));
   const no = new Set(banned.map((s) => `${s.x},${s.y}`));
@@ -254,11 +338,15 @@ function search(scene: StoryScene, built: Brick[], from: Spot, isGoal: (n: Node)
       for (let y = Math.max(0, b.y); y < Math.min(PLATE, b.y + b.d); y++) filled[x][y].add(b.z);
     }
   }
-  /** Can one stand in this cell with feet at this layer? */
-  const floor = (x: number, y: number, layer: number) => {
+  return (x: number, y: number, layer: number) => {
     if (x < 0 || y < 0 || x >= PLATE || y >= PLATE || filled[x][y].has(layer) || no.has(`${x},${y}`)) return false;
-    return layer === 0 ? !wet.has(`${x},${y}`) : filled[x][y].has(layer - 1);
+    return layer === 0 ? swim || !wet.has(`${x},${y}`) : filled[x][y].has(layer - 1);
   };
+}
+
+/** Breadth-first search over places one can stand, hopping one cell and at most `climb` layers at a time. */
+function search(scene: StoryScene, built: Brick[], from: Spot, isGoal: (n: Node) => boolean, banned: Spot[], climb = 1, swim = false): Node[] | null {
+  const floor = floorOf(scene, built, banned, swim);
   const start = { ...from, layer: heightAt(scene.land, from.x, from.y) };
   if (!floor(start.x, start.y, start.layer)) return null;
 
@@ -317,7 +405,58 @@ export function helperPath(scene: StoryScene, built: Brick[], from: Spot | undef
   if (!hazard || !from) return null;
   const near = (n: Node) =>
     hazard.cells.some((c) => Math.abs(c.x - n.x) + Math.abs(c.y - n.y) === 1 && Math.abs(heightAt(scene.land, c.x, c.y) - n.layer) <= 1);
-  return search(scene, built, from, near, hazard.cells, scene.helper?.kind === 'monkey' ? 2 : 1);
+  const kind = scene.helper?.kind;
+  if (kind === 'penguin') return slide(scene, built, from, near, [...hazard.cells, scene.torki, scene.friend]);
+  return search(scene, built, from, near, hazard.cells, kind === 'monkey' ? 2 : 1, kind === 'duck');
+}
+
+/**
+ * The penguin's way: he pushes off in one direction and slides over the flat ice until the
+ * next cell cannot be entered (a brick, a wall, a hole, a friend, the edge). The path lists
+ * every cell he glides over.
+ */
+function slide(scene: StoryScene, built: Brick[], from: Spot, isGoal: (n: Node) => boolean, banned: Spot[]): Node[] | null {
+  const floor = floorOf(scene, built, banned);
+  const start = { ...from, layer: heightAt(scene.land, from.x, from.y) };
+  const key = (n: Node) => `${n.x},${n.y}`;
+  const cameFrom = new Map<string, { stop: Node; run: Node[] } | null>([[key(start), null]]);
+  const queue: Node[] = [start];
+  let goal: Node | null = null;
+  while (queue.length > 0) {
+    const here = queue.shift()!;
+    if (isGoal(here)) {
+      goal = here;
+      break;
+    }
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [0, -1],
+      [-1, 0],
+    ]) {
+      const run: Node[] = [];
+      let at = here;
+      while (floor(at.x + dx, at.y + dy, at.layer)) {
+        at = { x: at.x + dx, y: at.y + dy, layer: at.layer };
+        run.push(at);
+      }
+      if (run.length === 0 || cameFrom.has(key(at))) continue;
+      cameFrom.set(key(at), { stop: here, run });
+      queue.push(at);
+    }
+  }
+  if (!goal) return null;
+  const path: Node[] = [];
+  for (let n: Node = goal; ; ) {
+    const step = cameFrom.get(key(n));
+    if (!step) {
+      path.unshift(n);
+      break;
+    }
+    path.unshift(...step.run);
+    n = step.stop;
+  }
+  return path;
 }
 
 /** Where a truck built from these bricks starts to drive: the middle of the build, on the ground. */

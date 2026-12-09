@@ -10,6 +10,8 @@ const WORLD_LOOK = {
   journey: { tone: 'sky', tint: 'blue' },
   rescue: { tone: 'stop', tint: 'orange' },
   jungle: { tone: 'go', tint: 'purple' },
+  pond: { tone: 'grape', tint: 'yellow' },
+  ice: { tone: 'ink', tint: 'blue' },
 } as const;
 import { Stars } from '@/game/ui/Stars';
 import { clock } from '@/game/ui/format';

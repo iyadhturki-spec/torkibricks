@@ -19,11 +19,13 @@ export default function Story() {
 
 type Place = { x: number; y: number; layer: number };
 
-const HELPER_LOOK: Record<HelperKind, { tint: 'orange' | 'white' | 'black' | 'brown'; hat: 'fire' | 'police' | 'gorilla' | 'monkey'; card: 'orange' | 'blue' | 'purple' | 'yellow' }> = {
+const HELPER_LOOK: Record<HelperKind, { tint: 'orange' | 'white' | 'black' | 'brown' | 'yellow'; hat: 'fire' | 'police' | 'gorilla' | 'monkey' | 'duck' | 'penguin'; card: 'orange' | 'blue' | 'purple' | 'yellow' }> = {
   firefighter: { tint: 'orange', hat: 'fire', card: 'orange' },
   police: { tint: 'white', hat: 'police', card: 'blue' },
   gorilla: { tint: 'black', hat: 'gorilla', card: 'purple' },
   monkey: { tint: 'brown', hat: 'monkey', card: 'orange' },
+  duck: { tint: 'yellow', hat: 'duck', card: 'yellow' },
+  penguin: { tint: 'black', hat: 'penguin', card: 'blue' },
 };
 
 function StoryScene({ id }: { id: string }) {
@@ -96,7 +98,7 @@ function StoryScene({ id }: { id: string }) {
     });
     const list: NonNullable<Parameters<typeof Builder3D>[0]['actors']> = [
       { id: 'torki', tint: 'blue', ...(arrived ?? on(scene.torki)) },
-      { id: 'friend', tint: 'yellow', ...on(scene.friend) },
+      { id: 'friend', tint: scene.world === 'pond' ? 'red' : 'yellow', ...on(scene.friend) },
     ];
     // Once the truck exists the firefighter is inside it.
     if (scene.helper && !(scene.truck && truck)) {
@@ -111,7 +113,7 @@ function StoryScene({ id }: { id: string }) {
         ...(helperAt ?? truck),
       });
     const trouble = scene.hazard?.kind;
-    if (scene.hazard && !cleared && (trouble === 'fire' || trouble === 'rock' || trouble === 'rope')) {
+    if (scene.hazard && !cleared && trouble && trouble !== 'traffic') {
       scene.hazard.cells.forEach((c, i) => list.push({ id: `${trouble}${i}`, tint: 'orange', kind: trouble, ...on(c) }));
     }
     (scene.hazard?.cars ?? []).forEach((c, i) =>
@@ -134,7 +136,11 @@ function StoryScene({ id }: { id: string }) {
       layer: heightAt(scene.land, c.x, c.y),
     }));
     // The place where the vine ladder will hang stays free too.
-    const ladder = (scene.reward ?? []).flatMap((b) => [0, 1].flatMap((dy) => [{ x: b.x, y: b.y + dy, layer: b.z }, { x: b.x, y: b.y + dy, layer: b.z + 1 }]));
+    const ladder = (scene.reward ?? []).flatMap((b) => {
+      const out: Place[] = [];
+      for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.d; y++) out.push({ x, y, layer: b.z }, { x, y, layer: b.z + 1 });
+      return out;
+    });
     return [...actors.filter((a) => !a.kind || a.kind === 'brickling' || a.kind === 'truck'), ...hazard, ...ladder];
   }, [scene, actors]);
 
@@ -156,7 +162,7 @@ function StoryScene({ id }: { id: string }) {
       if (last) setHelperAt(last);
       const trouble = scene.hazard?.kind;
       if (trouble === 'fire') splash();
-      else if (trouble === 'rock') thud();
+      else if (trouble === 'rock' || trouble === 'ice') thud();
       else if (trouble === 'rope') click();
       setTimeout(() => {
         setCleared(true);

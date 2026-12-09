@@ -452,7 +452,7 @@ export const en = {
     story: {
       title: "Torki's journey",
       body: 'Torki wants to reach his friend. Build him a way!',
-      scenes: { river: 'The river', cliff: 'The cliff', hill: 'The hill across the water', fire: 'Fire on the bridge', truck: 'The fire truck', crossing: 'The busy road', boulder: 'Rocks on the bridge', vine: 'The vine ladder', falls: 'Over the river, up the cliff' },
+      scenes: { river: 'The river', cliff: 'The cliff', hill: 'The hill across the water', fire: 'Fire on the bridge', truck: 'The fire truck', crossing: 'The busy road', boulder: 'Rocks on the bridge', vine: 'The vine ladder', falls: 'Over the river, up the cliff', pond: 'The wide pond', ledge: 'The raft on the ledge', slide: 'The igloo', hole: 'The hole in the ice' },
       goals: {
         river: 'The water is in the way. Build a bridge.',
         cliff: 'The cliff is too high for one hop. Build steps.',
@@ -463,6 +463,10 @@ export const en = {
         boulder: 'Rocks block the bridge! The gorilla is strong enough to push them. Build him a bridge.',
         vine: 'The cliff is very high. The monkey climbs two bricks at once. Build her one step.',
         falls: 'A river, then a cliff. Build a bridge. The monkey will do the climbing.',
+        pond: 'The pond is too wide for a bridge. The duck can swim to the raft. Build her a step down from her rock.',
+        ledge: 'The raft is tied up high on the other side. The duck swims over. Build her a step there.',
+        slide: 'Ice blocks the igloo door. The penguin slides until something stops him. Put a brick in his way.',
+        hole: 'Mind the hole! The penguin needs two bricks to stop in the right place.',
       },
       after: {
         fire: 'The fire is out. Torki can cross the bridge!',
@@ -471,11 +475,17 @@ export const en = {
         boulder: 'The rocks are gone. The bridge is free!',
         vine: 'The monkey let the vine ladder down. Up you go, Torki!',
         falls: 'The ladder is down. Torki can climb!',
+        pond: 'The duck untied the raft. All aboard, Torki!',
+        ledge: 'The raft is free. Torki can cross!',
+        slide: 'Crack! The ice is gone. The door is open!',
+        hole: 'Crack! The ice is gone. The door is open!',
       },
       worlds: {
         journey: { title: "Torki's journey", body: 'Torki wants to reach his friend. Build him a way!' },
         rescue: { title: 'Rescue Town', body: 'Torki needs a helper. Build the way for the firefighter and the police officer!' },
         jungle: { title: 'The Jungle', body: 'The gorilla is strong and the monkey climbs high. Build the way for them!' },
+        pond: { title: 'The Pond', body: 'The duck swims where Torki cannot. Help her reach the raft!' },
+        ice: { title: 'Ice Land', body: 'The penguin slides and slides. Stop him in the right place!' },
       },
       rescueTitle: 'Rescue Town',
       rescueBody: 'Torki needs a helper. Build the way for the firefighter and the police officer!',

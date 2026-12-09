@@ -145,4 +145,51 @@ describe('Story scenes', () => {
       expect(findPath(scene, built, true)).not.toBeNull();
     });
   });
+
+  describe('Pond', () => {
+    it('the duck needs a step down from her rock, then swims over and the raft makes a bridge', () => {
+      const scene = getScene('pond')!;
+      expect(helperPath(scene, [])).toBeNull();
+      const built = put(scene, [], 1, 2, 8, 0);
+      const way = helperPath(scene, built)!;
+      expect(way[way.length - 1]).toMatchObject({ x: 4, y: 6, layer: 0 });
+      expect(findPath({ ...scene, reward: undefined }, built, true)).toBeNull();
+      expect(findPath(scene, built, true)).not.toBeNull();
+    });
+
+    it('the raft on the ledge: the duck needs a step on the far bank', () => {
+      const scene = getScene('ledge')!;
+      expect(helperPath(scene, [])).toBeNull();
+      const built = put(scene, [], 1, 2, 3, 5);
+      const way = helperPath(scene, built)!;
+      expect(way[way.length - 1]).toMatchObject({ x: 3, y: 5, layer: 2 });
+      expect(findPath(scene, built, true)).not.toBeNull();
+    });
+  });
+
+  describe('Ice land', () => {
+    it('the penguin slides past the igloo until one brick stops him in the right row', () => {
+      const scene = getScene('slide')!;
+      expect(helperPath(scene, [])).toBeNull();
+      const built = put(scene, [], 1, 1, 10, 7);
+      const way = helperPath(scene, built)!;
+      expect(way[way.length - 1]).toMatchObject({ x: 3, y: 6 });
+      // He glides cell by cell, never jumping.
+      for (let i = 1; i < way.length; i++) expect(Math.abs(way[i].x - way[i - 1].x) + Math.abs(way[i].y - way[i - 1].y)).toBe(1);
+      expect(findPath(scene, built, true)).not.toBeNull();
+    });
+
+    it('the hole in the ice: one stopper is not enough, two are', () => {
+      const scene = getScene('hole')!;
+      expect(helperPath(scene, [])).toBeNull();
+      for (let x = 0; x < 12; x++) for (let y = 0; y < 12; y++) {
+        const one = put(scene, [], 1, 1, x, y);
+        if (one[0].z === 1) expect([x, y, helperPath(scene, one)]).toEqual([x, y, null]);
+      }
+      const built = put(scene, put(scene, [], 1, 1, 2, 9), 1, 1, 3, 2);
+      const way = helperPath(scene, built)!;
+      expect(way[way.length - 1]).toMatchObject({ x: 3, y: 3 });
+      expect(findPath(scene, built, true)).not.toBeNull();
+    });
+  });
 });

@@ -19,7 +19,7 @@ const STUD_H = 0.2;
 const DROP_MS = 260;
 const HOP_MS = 250;
 
-export type ActorKind = 'brickling' | 'fire' | 'car' | 'truck' | 'rock' | 'rope';
+export type ActorKind = 'brickling' | 'fire' | 'car' | 'truck' | 'rock' | 'rope' | 'ice';
 
 export interface Actor {
   id: string;
@@ -29,7 +29,7 @@ export interface Actor {
   layer: number;
   /** Default: a Brickling. */
   kind?: ActorKind;
-  hat?: 'fire' | 'police' | 'gorilla' | 'monkey';
+  hat?: 'fire' | 'police' | 'gorilla' | 'monkey' | 'duck' | 'penguin';
   /** Cars: drive back and forth this many studs along the road. */
   sway?: number;
 }
@@ -229,6 +229,33 @@ function makeBrickling(tint: keyof typeof brickColors, hat?: Actor['hat']): THRE
       group.add(tail);
     }
   }
+  if (hat === 'duck' || hat === 'penguin') {
+    // A flat orange beak over the smile; the penguin also has a white tummy and little wings.
+    const orange = plastic(brickColors.orange.top, false);
+    const beak = new THREE.Mesh(new RoundedBoxGeometry(hat === 'duck' ? 0.34 : 0.2, 0.1, 0.24, 3, 0.045), orange);
+    beak.position.set(0, 0.36, 0.42);
+    beak.castShadow = true;
+    group.add(beak);
+    if (hat === 'penguin') {
+      const tummy = new THREE.Mesh(new THREE.CircleGeometry(0.3, 24), new THREE.MeshBasicMaterial({ color: '#FFFFFF' }));
+      tummy.position.set(0, 0.24, 0.332);
+      tummy.scale.y = 0.75;
+      group.add(tummy);
+      for (const sx of [-1, 1]) {
+        const wing = new THREE.Mesh(new RoundedBoxGeometry(0.12, 0.46, 0.3, 3, 0.05), body);
+        wing.position.set(sx * 0.48, 0.36, 0);
+        wing.rotation.z = sx * -0.25;
+        wing.castShadow = true;
+        group.add(wing);
+      }
+    } else {
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 10), body);
+      tail.position.set(0, 0.5, -0.4);
+      tail.rotation.x = -0.9;
+      group.add(tail);
+    }
+  }
+  group.userData.glides = hat === 'penguin';
   group.scale.setScalar(hat === 'gorilla' ? 1.85 : 1.45);
   return group;
 }
@@ -242,6 +269,17 @@ function makeRock(): THREE.Group {
   big.scale.y = 0.85;
   big.castShadow = true;
   group.add(big);
+  return group;
+}
+
+/** A clear block of ice. */
+function makeIce(): THREE.Group {
+  const group = new THREE.Group();
+  const ice = new THREE.MeshPhysicalMaterial({ color: '#BFE8FF', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.72 });
+  const cube = new THREE.Mesh(new RoundedBoxGeometry(0.96, 1.3, 0.96, 3, 0.12), ice);
+  cube.position.y = 0.65;
+  cube.castShadow = true;
+  group.add(cube);
   return group;
 }
 
@@ -350,7 +388,7 @@ function makeTruck(): THREE.Group {
 
 function makeActor(a: Actor): THREE.Group {
   const kind = a.kind ?? 'brickling';
-  const group = kind === 'rock' ? makeRock() : kind === 'rope' ? makeRope() : kind === 'fire' ? makeFire() : kind === 'car' ? makeCar(a.tint) : kind === 'truck' ? makeTruck() : makeBrickling(a.tint, a.hat);
+  const group = kind === 'ice' ? makeIce() : kind === 'rock' ? makeRock() : kind === 'rope' ? makeRope() : kind === 'fire' ? makeFire() : kind === 'car' ? makeCar(a.tint) : kind === 'truck' ? makeTruck() : makeBrickling(a.tint, a.hat);
   group.userData.kind = kind;
   return group;
 }
@@ -627,7 +665,7 @@ export class BrickScene {
           if (mesh.userData.kind === 'truck') {
             // Wheels stay on the road, nose points where it drives.
             if (a.x !== b.x || a.z !== b.z) mesh.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
-          } else mesh.position.y += Math.sin(f * Math.PI) * 0.55;
+          } else if (!mesh.userData.glides) mesh.position.y += Math.sin(f * Math.PI) * 0.55;
         }
         if (t >= w.path.length - 1) {
           this.walks.delete(id);
