@@ -201,7 +201,7 @@ function StoryScene({ id }: { id: string }) {
               direction: 'ltr',
             }}
           >
-            <Torki size={96} />
+            <Torki size={110} pose="cheer" />
             <Brickling tint="yellow" size={72} />
           </View>
           <Txt variant="title" tint={color.white} center testID="story-done">

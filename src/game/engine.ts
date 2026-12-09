@@ -5,7 +5,7 @@
 import type { Brick } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
-import type { GameKind, Round, Tier, Visual } from './types';
+import type { GameKind, Round, Tier, TopCell, Visual } from './types';
 
 export const ROUNDS_PER_LEVEL = 5;
 const COLORS: BrickColor[] = ['red', 'blue', 'yellow', 'green', 'orange', 'purple'];
@@ -160,7 +160,322 @@ function pattern(r: Rng, tier: Tier): Round {
   };
 }
 
-const GENERATORS: Partial<Record<GameKind, (r: Rng, tier: Tier) => Round>> = { odd, count, listen, pattern };
+/* ---------- School maths ---------- */
+
+/** Taking away: the white studs are the ones that go. Then without the picture's help, then the missing number. */
+function takeaway(r: Rng, tier: Tier): Round {
+  const ca = r.pick(COLORS);
+  const a = tier === 1 ? 3 + r.int(4) : 5 + r.int(6);
+  const b = 1 + r.int(a - 1);
+  if (tier === 3) {
+    return { say: { key: 'game.say.takeMissing', params: { a, c: a - b } }, show: bricks(brick(0, 0, 0, a, 1, ca)), ...numberOptions(r, b) };
+  }
+  return {
+    say: { key: 'game.say.takeaway', params: { a, b } },
+    show: bricks(brick(0, 0, 0, a - b, 1, ca), brick(a - b, 0, 0, b, 1, 'white')),
+    ...numberOptions(r, a - b),
+  };
+}
+
+/** Rows of studs: two rows, then any rows as a multiplication, then picking the brick that shows it. */
+function times(r: Rng, tier: Tier): Round {
+  const ca = r.pick(COLORS);
+  if (tier === 1) {
+    const b = 1 + r.int(5);
+    return { say: { key: 'game.say.rows', params: { a: 2, b } }, show: bricks(brick(0, 0, 0, b, 2, ca)), ...numberOptions(r, 2 * b) };
+  }
+  const a = 2 + r.int(2);
+  const b = 2 + r.int(4);
+  if (tier === 2) {
+    return { say: { key: 'game.say.times', params: { a, b } }, show: bricks(brick(0, 0, 0, b, a, ca)), ...numberOptions(r, a * b) };
+  }
+  return {
+    say: { key: 'game.say.timesPick', params: { a, b } },
+    ...arrange(r, bricks(brick(0, 0, 0, b, a, ca)), [bricks(brick(0, 0, 0, b + 1, a, ca)), bricks(brick(0, 0, 0, b === 2 ? b + 2 : b - 1, a, ca))]),
+  };
+}
+
+/** A brick with `k` of its `n` studs coloured. */
+const part = (k: number, n: number, color: BrickColor): Visual =>
+  bricks(...[k > 0 ? [brick(0, 0, 0, k, 2, color)] : [], k < n ? [brick(k, 0, 0, n - k, 2, 'white')] : []].flat());
+
+/** Fractions: one half, one quarter, then the same amount in a different brick. */
+function half(r: Rng, tier: Tier): Round {
+  const ca = r.pick(COLORS);
+  if (tier === 1) {
+    const n = r.pick([2, 4, 6]);
+    const wrong = n === 2 ? [part(2, 2, ca), part(0, 2, ca)] : [part(n / 2 - 1, n, ca), part(n / 2 + 1, n, ca)];
+    return { say: { key: 'game.say.half', params: { a: ca } }, colorParams: ['a'], ...arrange(r, part(n / 2, n, ca), wrong) };
+  }
+  if (tier === 2) {
+    const n = r.pick([4, 8]);
+    return {
+      say: { key: 'game.say.quarter', params: { a: ca } },
+      colorParams: ['a'],
+      ...arrange(r, part(n / 4, n, ca), [part(n / 2, n, ca), part((3 * n) / 4, n, ca)]),
+    };
+  }
+  const n = r.pick([4, 6]);
+  return {
+    say: { key: 'game.say.sameAmount', params: { a: ca } },
+    colorParams: ['a'],
+    show: part(1, 2, ca),
+    ...arrange(r, part(n / 2, n, ca), [part(n / 2 - 1, n, ca), part(n / 2 + 1, n, ca)]),
+  };
+}
+
+/** Measuring: longest and shortest, "two studs longer", then how many small bricks make the long one. */
+function measure(r: Rng, tier: Tier): Round {
+  const [ca, cb, cc] = r.shuffle(COLORS);
+  if (tier === 1) {
+    const lengths = r.shuffle([1, 2, 3, 4, 6]).slice(0, 3);
+    const longest = r.next() < 0.5;
+    const target = longest ? Math.max(...lengths) : Math.min(...lengths);
+    const options = lengths.map((w, i) => bricks(brick(0, 0, 0, w, 2, [ca, cb, cc][i])));
+    return { say: { key: longest ? 'game.say.longest' : 'game.say.shortest' }, options, answer: lengths.indexOf(target) };
+  }
+  if (tier === 2) {
+    const base = 1 + r.int(4);
+    const n = 1 + r.int(2);
+    const wrong = n === 1 ? [base, base + 2] : [base + 1, base + 3];
+    return {
+      say: { key: 'game.say.longer', params: { count: n } },
+      show: bricks(brick(0, 0, 0, base, 2, ca)),
+      ...arrange(r, bricks(brick(0, 0, 0, base + n, 2, cb)), wrong.map((w) => bricks(brick(0, 0, 0, w, 2, cb)))),
+    };
+  }
+  const unit = r.pick([1, 2]);
+  const k = 2 + r.int(3);
+  return {
+    say: { key: 'game.say.howManyFit' },
+    show: bricks(brick(0, 0, 0, k * unit, 2, ca), brick(0, 3, 0, unit, 2, cb)),
+    ...numberOptions(r, k),
+  };
+}
+
+const top = (size: number, cells: TopCell[]): Visual => ({ type: 'top', size, cells });
+const rect = (x0: number, y0: number, w: number, h: number, color: BrickColor): TopCell[] => {
+  const out: TopCell[] = [];
+  for (let x = x0; x < x0 + w; x++) for (let y = y0; y < y0 + h; y++) out.push({ x, y, color });
+  return out;
+};
+
+/** Shapes seen from above: square or rectangle, a shape made of n studs, then counting an L or a T. */
+function shape(r: Rng, tier: Tier): Round {
+  const ca = r.pick(COLORS);
+  const square = top(4, rect(1, 1, 2, 2, ca));
+  const long = top(4, rect(0, 1, 4, 2, ca));
+  const ell = top(4, [...rect(1, 0, 1, 3, ca), ...rect(2, 2, 1, 1, ca)]);
+  if (tier === 1) {
+    const wantSquare = r.next() < 0.5;
+    return { say: { key: wantSquare ? 'game.say.square' : 'game.say.rectangle' }, ...arrange(r, wantSquare ? square : long, [wantSquare ? long : square, ell]) };
+  }
+  const shapes: TopCell[][] = r.shuffle([
+    rect(1, 1, 2, 2, ca),
+    rect(0, 1, 3, 2, ca),
+    [...rect(0, 0, 1, 3, ca), ...rect(1, 2, 2, 1, ca)],
+    [...rect(0, 0, 3, 1, ca), ...rect(1, 1, 1, 2, ca), ...rect(1, 3, 1, 1, ca)],
+    rect(0, 0, 4, 2, ca),
+    [...rect(0, 0, 3, 3, ca)],
+    [...rect(0, 0, 4, 1, ca), ...rect(0, 1, 1, 2, ca), ...rect(3, 1, 1, 2, ca)],
+  ]);
+  if (tier === 2) {
+    const picked: TopCell[][] = [];
+    for (const s of shapes) if (picked.length < 3 && !picked.some((p) => p.length === s.length)) picked.push(s);
+    const n = picked[0].length;
+    return { say: { key: 'game.say.madeOf', params: { n } }, ...arrange(r, top(4, picked[0]), picked.slice(1).map((c) => top(4, c))) };
+  }
+  const s = shapes.find((c) => c.length !== 4 && c.length !== 9) ?? shapes[0];
+  return { say: { key: 'game.say.count' }, show: top(4, s), ...numberOptions(r, s.length) };
+}
+
+/* ---------- Eyes and space ---------- */
+
+/** A quarter turn of a small build around the vertical axis, moved back to the corner. */
+function quarter(list: Brick[], turns: number): Brick[] {
+  let out = list;
+  for (let i = 0; i < turns; i++) out = out.map((b) => ({ ...b, x: -b.y - b.d, y: b.x, w: b.d, d: b.w }));
+  const minX = Math.min(...out.map((b) => b.x));
+  const minY = Math.min(...out.map((b) => b.y));
+  return out.map((b) => ({ ...b, x: b.x - minX, y: b.y - minY }));
+}
+
+/** The same build, turned: against a different build, then against its mirror image, then in 3D. */
+function rotate(r: Rng, tier: Tier): Round {
+  const [a, b, c] = r.shuffle(COLORS);
+  // An L seen from above; its mirror image can never be turned into it.
+  const extra = tier === 3 ? [brick(2, 0, 1, 2, 2, c)] : [];
+  const base = [brick(0, 0, 0, 4, 2, a), brick(0, 2, 0, 2, 2, b), ...extra];
+  const mirror = [brick(0, 0, 0, 4, 2, a), brick(2, 2, 0, 2, 2, b), ...(tier === 3 ? [brick(0, 0, 1, 2, 2, c)] : [])];
+  const stacked = [brick(0, 0, 0, 4, 2, a), brick(0, 0, 1, 2, 2, b)];
+  const turns = r.shuffle([1, 2, 3]);
+  const right = bricks(...quarter(base, turns[0]));
+  const wrong =
+    tier === 1
+      ? [bricks(...quarter(stacked, turns[1])), bricks(...quarter([brick(0, 0, 0, 4, 2, b), brick(0, 2, 0, 2, 2, a)], turns[2]))]
+      : tier === 2
+        ? [bricks(...quarter(mirror, turns[1])), bricks(...quarter(stacked, turns[2]))]
+        : [bricks(...quarter(mirror, turns[1])), bricks(...quarter(mirror, turns[2]))];
+  return { say: { key: 'game.say.rotate' }, show: bricks(...base), ...arrange(r, right, wrong) };
+}
+
+const cellsKey = (cells: TopCell[]) =>
+  cells
+    .map((c) => `${c.x},${c.y},${c.color}`)
+    .sort()
+    .join('|');
+
+/** The mirror picture of a pattern seen from above. */
+function mirror(r: Rng, tier: Tier): Round {
+  const size = tier === 1 ? 3 : 4;
+  const count = tier === 1 ? 3 : tier === 2 ? 5 : 6;
+  const [a, b] = r.shuffle(COLORS);
+  for (;;) {
+    const spots = r.shuffle(Array.from({ length: size * size }, (_, i) => i)).slice(0, count);
+    const cells: TopCell[] = spots.map((i, n) => ({ x: i % size, y: Math.floor(i / size), color: tier > 1 && n % 2 ? b : a }));
+    const flipLR = cells.map((c) => ({ ...c, x: size - 1 - c.x }));
+    const flipUD = cells.map((c) => ({ ...c, y: size - 1 - c.y }));
+    const turned = cells.map((c) => ({ ...c, x: size - 1 - c.y, y: c.x }));
+    const wrong = tier === 3 ? [cells, flipUD, turned] : [cells, flipUD];
+    const keys = [flipLR, ...wrong].map(cellsKey);
+    if (new Set(keys).size !== keys.length) continue;
+    return { say: { key: 'game.say.mirror' }, show: top(size, cells), ...arrange(r, top(size, flipLR), wrong.map((w) => top(size, w))) };
+  }
+}
+
+/** What the plate looks like from straight above: only the top brick of each stud shows. */
+function plan(list: Brick[], size: number): Visual {
+  const cells: TopCell[] = [];
+  for (let x = 0; x < size; x++) {
+    for (let y = 0; y < size; y++) {
+      const over = list.filter((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d).sort((p, q) => q.z - p.z)[0];
+      if (over) cells.push({ x, y, color: over.color });
+    }
+  }
+  return top(size, cells);
+}
+
+/** From a 3D picture to the view from above. The wrong answers differ in colour or size, never only in direction. */
+function topview(r: Rng, tier: Tier): Round {
+  const [a, b, c] = r.shuffle(COLORS);
+  if (tier === 1) {
+    const model = [brick(0, 0, 0, 4, 2, a), brick(0, 2, 0, 2, 2, b)];
+    const wrong = [[brick(0, 0, 0, 4, 2, b), brick(0, 2, 0, 2, 2, a)], [brick(0, 0, 0, 4, 2, a), brick(0, 2, 0, 4, 2, b)]];
+    return { say: { key: 'game.say.topview' }, show: bricks(...model), ...arrange(r, plan(model, 4), wrong.map((w) => plan(w, 4))) };
+  }
+  if (tier === 2) {
+    const model = [brick(0, 0, 0, 4, 2, a), brick(0, 2, 0, 2, 2, b), brick(2, 2, 0, 2, 2, c)];
+    const wrong = [
+      [brick(0, 0, 0, 4, 2, a), brick(0, 2, 0, 2, 2, c), brick(2, 2, 0, 2, 2, b)],
+      [brick(0, 0, 0, 4, 2, a), brick(0, 2, 0, 4, 2, b)],
+    ];
+    return { say: { key: 'game.say.topview' }, show: bricks(...model), ...arrange(r, plan(model, 4), wrong.map((w) => plan(w, 4))) };
+  }
+  // A brick on top hides what is under it.
+  const model = [brick(0, 0, 0, 4, 2, a), brick(0, 2, 0, 4, 2, b), brick(1, 1, 1, 2, 2, c)];
+  const wrong = [
+    [brick(0, 0, 0, 4, 2, a), brick(0, 2, 0, 4, 2, b)],
+    [brick(0, 0, 0, 4, 2, a), brick(0, 2, 0, 4, 2, b), brick(0, 1, 1, 4, 2, c)],
+    [brick(0, 0, 0, 4, 2, c), brick(0, 2, 0, 4, 2, b), brick(1, 1, 1, 2, 2, a)],
+  ];
+  return { say: { key: 'game.say.topview' }, show: bricks(...model), ...arrange(r, plan(model, 4), wrong.map((w) => plan(w, 4))) };
+}
+
+/** A wall with a gap: which brick fills it? By colour, then by the wall's pattern, then by size. */
+function missing(r: Rng, tier: Tier): Round {
+  const [a, b, c] = r.shuffle(COLORS);
+  if (tier === 3) {
+    const w = 1 + r.int(3);
+    const wall = [brick(0, 0, 0, 4 + w, 2, a), brick(0, 0, 1, 2, 2, b), brick(2 + w, 0, 1, 2, 2, b), brick(0, 0, 2, 4 + w, 2, a)];
+    const sizes = [1, 2, 3].filter((n) => n !== w);
+    return { say: { key: 'game.say.gap' }, show: bricks(...wall), ...arrange(r, bricks(brick(0, 0, 0, w, 2, b)), sizes.map((n) => bricks(brick(0, 0, 0, n, 2, b)))) };
+  }
+  const gap = r.int(3);
+  const topColor = (i: number) => (tier === 1 ? b : i % 2 ? c : b);
+  const wall = [0, 1, 2].map((i) => brick(i * 2, 0, 0, 2, 2, a));
+  for (let i = 0; i < 3; i++) if (i !== gap) wall.push(brick(i * 2, 0, 1, 2, 2, topColor(i)));
+  const right = topColor(gap);
+  const others = [a, b, c].filter((x) => x !== right);
+  return {
+    say: { key: 'game.say.gap' },
+    show: bricks(...wall),
+    ...arrange(r, bricks(brick(0, 0, 0, 2, 2, right)), tier === 1 ? [bricks(brick(0, 0, 0, 2, 2, others[0])), bricks(brick(0, 0, 0, 3, 2, right))] : others.map((x) => bricks(brick(0, 0, 0, 2, 2, x)))),
+  };
+}
+
+type Side = 'left' | 'right' | 'above' | 'below';
+const twoCells = (side: Side, a: BrickColor, b: BrickColor): Visual => {
+  // "a is <side> of b", on a 3 x 3 grid.
+  const spot: Record<Side, [TopCell, TopCell]> = {
+    left: [{ x: 0, y: 1, color: a }, { x: 2, y: 1, color: b }],
+    right: [{ x: 2, y: 1, color: a }, { x: 0, y: 1, color: b }],
+    above: [{ x: 1, y: 0, color: a }, { x: 1, y: 2, color: b }],
+    below: [{ x: 1, y: 2, color: a }, { x: 1, y: 0, color: b }],
+  };
+  return top(3, spot[side]);
+};
+
+/** Left and right, then the middle, then all four directions. Left stays left in every language. */
+function where(r: Rng, tier: Tier): Round {
+  const [a, b, c] = r.shuffle(COLORS);
+  if (tier === 1) {
+    const side = r.pick(['left', 'right'] as const);
+    return {
+      say: { key: `game.say.${side}`, params: { a, b } },
+      colorParams: ['a', 'b'],
+      ...arrange(r, twoCells(side, a, b), [twoCells(side === 'left' ? 'right' : 'left', a, b), twoCells('above', a, b)]),
+    };
+  }
+  if (tier === 2) {
+    const row = (l: BrickColor, m: BrickColor, rr: BrickColor) => top(3, [{ x: 0, y: 1, color: l }, { x: 1, y: 1, color: m }, { x: 2, y: 1, color: rr }]);
+    return { say: { key: 'game.say.middle', params: { a } }, colorParams: ['a'], ...arrange(r, row(b, a, c), [row(a, b, c), row(b, c, a)]) };
+  }
+  const side = r.pick(['left', 'right', 'above', 'below'] as const);
+  const rest = (['left', 'right', 'above', 'below'] as const).filter((s) => s !== side);
+  return { say: { key: `game.say.${side}`, params: { a, b } }, colorParams: ['a', 'b'], ...arrange(r, twoCells(side, a, b), rest.map((s) => twoCells(s, a, b))) };
+}
+
+/* ---------- Planning ---------- */
+
+/** A tower is built from the bottom: which brick first, which last, which comes right after another. */
+function order(r: Rng, tier: Tier): Round {
+  const colors = r.shuffle(COLORS).slice(0, tier === 3 ? 4 : 3);
+  const widths = tier === 3 ? [4, 3, 2, 1] : [4, 2, 1];
+  const tower = colors.map((color, z) => brick(0, 0, z, widths[z], 2, color));
+  const single = (i: number) => bricks(brick(0, 0, 0, widths[i], 2, colors[i]));
+  if (tier === 3) {
+    const i = r.int(3);
+    const wrong = [0, 1, 2, 3].filter((k) => k !== i + 1 && k !== i).slice(0, 2);
+    return { say: { key: 'game.say.after', params: { a: colors[i] } }, colorParams: ['a'], show: bricks(...tower), ...arrange(r, single(i + 1), wrong.map(single)) };
+  }
+  const want = tier === 1 ? 0 : 2;
+  return {
+    say: { key: tier === 1 ? 'game.say.first' : 'game.say.last' },
+    show: bricks(...tower),
+    ...arrange(r, single(want), [0, 1, 2].filter((k) => k !== want).map(single)),
+  };
+}
+
+const GENERATORS: Partial<Record<GameKind, (r: Rng, tier: Tier) => Round>> = {
+  odd,
+  count,
+  listen,
+  pattern,
+  takeaway,
+  times,
+  half,
+  measure,
+  shape,
+  rotate,
+  mirror,
+  topview,
+  missing,
+  where,
+  order,
+};
+
+/** The kinds played by tapping one of several pictures. */
+export const CHOICE_KINDS = Object.keys(GENERATORS) as GameKind[];
 
 export function makeRounds(kind: GameKind, tier: Tier, levelId: string, n = ROUNDS_PER_LEVEL): Round[] {
   const make = GENERATORS[kind];

@@ -1,4 +1,4 @@
-import { makeRounds, placeable, ROUNDS_PER_LEVEL, specOf, starsFor, tray, tryPlace } from '@/game/engine';
+import { CHOICE_KINDS, makeRounds, placeable, ROUNDS_PER_LEVEL, specOf, starsFor, tray, tryPlace } from '@/game/engine';
 import { ISLANDS, LEVELS, modelBricks, WEEKLY } from '@/game/levels';
 import { doneOnIsland, isOpen, skillSummary } from '@/game/progress';
 
@@ -38,7 +38,34 @@ describe('Islands and levels', () => {
   });
 });
 
+const shape = (o: ReturnType<typeof makeRounds>[number]['options'][number]) =>
+  o.type === 'number'
+    ? `n${o.value}`
+    : o.type === 'top'
+      ? `t${o.size}:${o.cells.map((c) => `${c.x},${c.y},${c.color}`).sort().join('|')}`
+      : o.bricks.map((b) => `${b.x},${b.y},${b.z},${b.w},${b.d},${b.color}`).sort().join('|');
+
 describe('Choice games', () => {
+  it('every kind, at every step of difficulty, has one right answer that no other option equals', () => {
+    for (const kind of CHOICE_KINDS) {
+      for (const tier of [1, 2, 3] as const) {
+        for (let seed = 0; seed < 40; seed++) {
+          for (const round of makeRounds(kind, tier, `${kind}-${tier}-${seed}`)) {
+            const where = `${kind} ${tier} ${seed}`;
+            expect([where, round.options.length >= 3]).toEqual([where, true]);
+            const right = shape(round.options[round.answer]);
+            expect([where, round.options.filter((o) => shape(o) === right).length]).toEqual([where, 1]);
+            for (const o of round.options) {
+              if (o.type === 'number') expect([where, o.value > 0]).toEqual([where, true]);
+              if (o.type === 'bricks') expect([where, o.bricks.length > 0 && o.bricks.every((b) => b.w > 0 && b.d > 0)]).toEqual([where, true]);
+              if (o.type === 'top') expect([where, o.cells.every((c) => c.x >= 0 && c.y >= 0 && c.x < o.size && c.y < o.size)]).toEqual([where, true]);
+            }
+          }
+        }
+      }
+    }
+  });
+
   it('makes five rounds with exactly one right answer among distinct options', () => {
     for (const level of LEVELS.filter((l) => l.kind !== 'copy' && l.kind !== 'flash')) {
       const rounds = makeRounds(level.kind, level.tier, level.id);
@@ -47,8 +74,6 @@ describe('Choice games', () => {
         expect(round.options.length).toBeGreaterThanOrEqual(3);
         expect(round.answer).toBeGreaterThanOrEqual(0);
         expect(round.answer).toBeLessThan(round.options.length);
-        const shape = (o: (typeof round.options)[number]) =>
-          o.type === 'number' ? `n${o.value}` : o.bricks.map((b) => `${b.x},${b.y},${b.z},${b.w},${b.d},${b.color}`).join('|');
         const right = shape(round.options[round.answer]);
         const twins = round.options.filter((o) => shape(o) === right).length;
         // "Odd one out" has three twins of the wrong answer, never of the right one.
@@ -105,5 +130,84 @@ describe('Progress', () => {
     expect(isOpen({ 'space-1': 2 }, 'space-2')).toBe(true);
     expect(doneOnIsland({ 'space-1': 2, 'ocean-1': 3 }, 'space')).toBe(1);
     expect(skillSummary({ 'space-1': 3 }).find((s) => s.skill === 'spatial')?.won).toBe(1);
+  });
+});
+
+describe('School islands, practice and rewards', () => {
+  const { overlappingBricks, unsupportedBricks } = require('@/domain/challenges');
+  const { practiceLevel, getLevel } = require('@/game/levels');
+  const { nextStreak, stickers, SKILL_ITEMS } = require('@/game/progress');
+  const { SKILLS } = require('@/game/types');
+  const en = require('@/i18n/en').en;
+  const ar = require('@/i18n/ar').ar;
+
+  it('opens all five islands with twelve levels each', () => {
+    expect(ISLANDS.filter((i) => !i.soon).map((i) => i.id)).toEqual(['space', 'ocean', 'desert', 'jungle', 'city']);
+    for (const island of ISLANDS) expect(island.levels).toHaveLength(12);
+  });
+
+  it('draws big builds that could really stand', () => {
+    for (const island of ISLANDS) {
+      expect(overlappingBricks({ bricks: island.build })).toEqual([]);
+      expect(unsupportedBricks({ bricks: island.build, steps: island.build.map((b) => [b.id]) })).toEqual([]);
+    }
+  });
+
+  it('uses every game kind somewhere on the islands', () => {
+    const used = new Set(LEVELS.map((l) => l.kind));
+    for (const kind of CHOICE_KINDS) expect(used.has(kind)).toBe(true);
+  });
+
+  it('has words in both languages for every kind, skill and build', () => {
+    for (const lang of [en, ar]) {
+      for (const kind of [...CHOICE_KINDS, 'copy', 'flash']) expect(lang.game.kinds[kind]).toBeTruthy();
+      for (const skill of SKILLS) {
+        expect(lang.game.skills.names[skill]).toBeTruthy();
+        expect(lang.game.skills.about[skill]).toBeTruthy();
+        expect(lang.game.skills.atSchool[skill]).toBeTruthy();
+      }
+      for (const island of ISLANDS) expect(lang.game.builds[island.id]).toBeTruthy();
+    }
+  });
+
+  it('has a sentence in both languages for every question the games can ask', () => {
+    for (const kind of CHOICE_KINDS) {
+      for (const tier of [1, 2, 3] as const) {
+        for (const round of makeRounds(kind, tier, `words-${kind}-${tier}`, 30)) {
+          const key = round.say.key.replace('game.say.', '');
+          for (const lang of [en, ar]) expect(lang.game.say[key] ?? lang.game.say[`${key}_other`]).toBeTruthy();
+        }
+      }
+    }
+  });
+
+  it('makes a practice level for any choice game and step, and nothing else', () => {
+    expect(practiceLevel('practice-half-3')).toMatchObject({ kind: 'half', tier: 3, island: 'practice' });
+    expect(getLevel('practice-mirror-1')?.kind).toBe('mirror');
+    expect(practiceLevel('practice-copy-1')).toBeUndefined();
+    expect(practiceLevel('practice-half-4')).toBeUndefined();
+  });
+
+  it('counts days in a row', () => {
+    expect(nextStreak('', 0, '2026-12-10')).toBe(1);
+    expect(nextStreak('2026-12-10', 1, '2026-12-10')).toBe(1);
+    expect(nextStreak('2026-12-09', 3, '2026-12-10')).toBe(4);
+    expect(nextStreak('2026-12-07', 3, '2026-12-10')).toBe(1);
+    expect(nextStreak('2026-12-31', 2, '2027-01-01')).toBe(3);
+  });
+
+  it('gives a sticker only for a finished island, world or picture set', () => {
+    expect(stickers({}).filter((s: { earned: boolean }) => s.earned)).toEqual([]);
+    expect(stickers({})).toHaveLength(13);
+    const desert = Object.fromEntries(ISLANDS.find((i) => i.id === 'desert')!.levels.map((l) => [l.id, 1]));
+    expect(stickers(desert).filter((s: { earned: boolean }) => s.earned).map((s: { id: string }) => s.id)).toEqual(['island-desert']);
+    const journey = { 'story-river': 3, 'story-cliff': 3 };
+    expect(stickers(journey).some((s: { earned: boolean }) => s.earned)).toBe(false);
+    expect(stickers({ ...journey, 'story-hill': 3 }).find((s: { id: string }) => s.id === 'world-journey').earned).toBe(true);
+  });
+
+  it('gives every skill something to win', () => {
+    for (const skill of SKILLS) expect(SKILL_ITEMS.some((i: { skill: string }) => i.skill === skill)).toBe(true);
+    expect(skillSummary({ 'story-river': 3, 'pic-duck': 2 }).filter((s) => s.won).map((s) => s.skill)).toEqual(['sequence', 'motor']);
   });
 });

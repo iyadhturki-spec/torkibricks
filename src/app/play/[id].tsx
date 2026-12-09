@@ -2,10 +2,11 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { BrickView, Brickling, Button, Chunky, color, IconButton, Screen, space, Txt } from '@/design';
+import { BrickView, Button, Chunky, color, IconButton, Screen, space, Torki, Txt } from '@/design';
 import { makeRounds, starsFor } from '@/game/engine';
 import { getIsland, getLevel, HANDS_CARDS, modelBricks, WEEKLY } from '@/game/levels';
 import { useGame } from '@/game/progress';
+import { cheer } from '@/game/sound';
 import { Build3DGame } from '@/game/ui/Build3DGame';
 import { ChoiceGame } from '@/game/ui/ChoiceGame';
 import { clock } from '@/game/ui/format';
@@ -45,19 +46,21 @@ function PlayLevel({ id }: { id: string }) {
   const finish = (mistakes: number, ms?: number) => {
     const stars = starsFor(mistakes);
     win(level.id, stars, isBuild ? ms : undefined);
+    cheer();
     setResult({ stars, ms: isBuild ? ms : undefined });
   };
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const nextLevel = island?.levels.find((l) => l.n === level.n + 1);
   const piece = island?.build[level.n - 1];
   const thing = island ? (t(`game.builds.${island.id}`) as string) : '';
-  const hands = !weekly && level.n % 3 === 0 ? HANDS_CARDS[(level.n / 3 - 1) % HANDS_CARDS.length] : null;
+  const practice = level.island === 'practice';
+  const hands = !weekly && !practice && level.n % 3 === 0 ? HANDS_CARDS[(level.n / 3 - 1) % HANDS_CARDS.length] : null;
 
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
       <IconButton icon="close" label={t('common.close')} onPress={leave} testID="play-close" />
       <Txt variant="heading" style={{ flex: 1 }}>
-        {weekly ? t('game.weekly.title') : `${level.n}. ${t(`game.kinds.${level.kind}`)}`}
+        {weekly ? t('game.weekly.title') : practice ? `${t('game.practiceTitle')}: ${t(`game.kinds.${level.kind}`)} ${level.tier}` : `${level.n}. ${t(`game.kinds.${level.kind}`)}`}
       </Txt>
     </View>
   );
@@ -65,7 +68,7 @@ function PlayLevel({ id }: { id: string }) {
   if (result) {
     return (
       <Screen header={header} contentStyle={{ alignItems: 'center', gap: space.lg }}>
-        <Brickling tint="yellow" size={110} />
+        <Torki pose={result.stars === 3 ? 'dance' : result.stars === 2 ? 'cheer' : 'thumb'} size={150} />
         <Txt variant="display" center testID="win-title">
           {t('game.win.title')}
         </Txt>
@@ -130,7 +133,7 @@ function PlayLevel({ id }: { id: string }) {
             }}
             testID="win-again"
           />
-          <Button label={weekly ? t('game.win.map') : t('game.win.island')} tone="quiet" stretch onPress={leave} testID="win-leave" />
+          <Button label={weekly || practice ? t('game.win.map') : t('game.win.island')} tone="quiet" stretch onPress={leave} testID="win-leave" />
         </View>
       </Screen>
     );
@@ -147,7 +150,7 @@ function PlayLevel({ id }: { id: string }) {
           onDone={finish}
         />
       ) : (
-        <ChoiceGame key={attempt} rounds={rounds} aloud={level.kind === 'listen'} onDone={(m) => finish(m)} />
+        <ChoiceGame key={attempt} rounds={rounds} aloud={level.kind === 'listen' || level.kind === 'where'} onDone={(m) => finish(m)} />
       )}
     </Screen>
   );

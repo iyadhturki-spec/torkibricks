@@ -7,6 +7,7 @@ const lang = process.env.APP_LANG || 'en';
 const size = (process.env.SIZE || '1180x820').split('x').map(Number);
 const tag = process.env.TAG || '';
 const levels = Number(process.env.LEVELS || 12);
+const island = process.env.ISLAND || 'space';
 
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -14,7 +15,7 @@ const levels = Number(process.env.LEVELS || 12);
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-  const shot = async (name) => { await page.waitForTimeout(400); await page.screenshot({ path: path.join(out, `${tag}game-${lang}-${name}.png`) }); };
+  const shot = async (name) => { await page.waitForTimeout(400); await page.screenshot({ path: path.join(out, `${tag}${island}-${lang}-${name}.png`) }); };
   const vis = (id) => page.locator(`[data-testid="${id}"]:visible`).first();
   const tap = async (id) => { await vis(id).click(); };
 
@@ -22,7 +23,7 @@ const levels = Number(process.env.LEVELS || 12);
   await page.waitForSelector('[data-testid="island-space"]', { timeout: 20000 });
   if (lang === 'ar') { await tap('map-language'); }
   await shot('00-map');
-  await tap('island-space');
+  await tap(`island-${island}`);
   await page.waitForSelector('[data-testid="level-1"]:visible');
   await shot('01-island');
   await tap('level-1');

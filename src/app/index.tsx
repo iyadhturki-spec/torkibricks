@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { BrickView, Brickling, Button, Chunky, color, Icon, Screen, space, tone, Txt } from '@/design';
 import { ISLANDS, modelBricks, WEEKLY } from '@/game/levels';
-import { doneOnIsland, useGame } from '@/game/progress';
+import { doneOnIsland, stickers, useGame } from '@/game/progress';
 import { STORY, WORLDS } from '@/game/story';
 
 const WORLD_LOOK = {
@@ -25,6 +25,8 @@ export default function IslandMap() {
   const setLanguage = useApp((s) => s.setLanguage);
   const stars = useGame((s) => s.stars);
   const weeklyBest = useGame((s) => s.bestMs[WEEKLY.id]);
+  const streak = useGame((s) => s.streak);
+  const book = stickers(stars);
 
   return (
     <Screen>
@@ -37,15 +39,15 @@ export default function IslandMap() {
           }}
         >
           <Brickling tint="yellow" size={32} />
-          <Torki size={58} />
+          <Torki size={64} pose="wave" />
           <Brickling tint="red" size={32} mood="calm" />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt variant="heading" numberOfLines={1}>
             {t('app.name')}
           </Txt>
-          <Txt variant="small" tint={color.inkSoft} numberOfLines={1}>
-            {t('game.tagline')}
+          <Txt variant="small" tint={streak > 1 ? color.go : color.inkSoft} numberOfLines={1} testID="map-streak">
+            {streak > 1 ? t('game.streak', { count: streak }) : t('game.tagline')}
           </Txt>
         </View>
         <Button label={t('game.language')} icon="globe" tone="card" onPress={() => setLanguage(language === 'ar' ? 'en' : 'ar')} testID="map-language" />
@@ -60,7 +62,7 @@ export default function IslandMap() {
               gap: space.md,
             }}
           >
-            {world === 'journey' ? <Torki size={92} /> : <Brickling tint={WORLD_LOOK[world].tint} size={64} />}
+            {world === 'journey' ? <Torki size={92} pose="point" /> : <Brickling tint={WORLD_LOOK[world].tint} size={64} />}
             <View style={{ flex: 1 }}>
               <Txt variant="title" tint={color.white}>
                 {t(`game.story.worlds.${world}.title`)}
@@ -273,6 +275,15 @@ export default function IslandMap() {
           ) : null}
         </View>
         <Button label={t('game.weekly.play')} iconEnd="play" tone="warn" size="lg" onPress={() => router.push(`/play/${WEEKLY.id}` as Href)} testID="weekly-play" />
+      </Chunky>
+
+      <Chunky tone="warn" depth="lg" round="xl" onPress={() => router.push('/stickers' as Href)} testID="map-stickers" faceStyle={{ padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+        <Torki pose="thumb" size={84} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="title">{t('game.stickers.title')}</Txt>
+          <Txt variant="bodyBold">{t('game.stickers.body', { count: book.filter((s) => s.earned).length, total: book.length })}</Txt>
+        </View>
+        <Icon name="next" size={32} tint={color.ink} />
       </Chunky>
 
       <Button label={t('game.grownUps')} icon="chart" tone="card" center onPress={() => router.push('/skills' as Href)} testID="map-grownups" />

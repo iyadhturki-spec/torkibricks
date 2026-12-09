@@ -4,13 +4,14 @@ import { View } from 'react-native';
 import { Button, Chunky, color, space, Txt } from '@/design';
 import { useT } from '@/i18n';
 
+import { click, nope } from '../sound';
 import { speak } from '../speak';
 import type { Round } from '../types';
 import { sharedScale, VisualView } from './VisualView';
 
 export interface ChoiceGameProps {
   rounds: Round[];
-  /** Read each question aloud as it appears (for the listening game). */
+  /** Read each question aloud as it appears (for the listening games). A child who cannot read yet can always tap "Hear it". */
   aloud?: boolean;
   onDone: (mistakes: number) => void;
 }
@@ -37,10 +38,12 @@ export function ChoiceGame({ rounds, aloud, onDone }: ChoiceGameProps) {
   const choose = (i: number) => {
     if (solved || tried.includes(i)) return;
     if (i !== round.answer) {
+      nope();
       setTried([...tried, i]);
       setMistakes(mistakes + 1);
       return;
     }
+    click();
     setSolved(true);
     setTimeout(() => {
       if (index + 1 >= rounds.length) {
@@ -73,7 +76,7 @@ export function ChoiceGame({ rounds, aloud, onDone }: ChoiceGameProps) {
         <Txt variant="title" center testID="question">
           {question}
         </Txt>
-        {aloud ? <Button label={t('game.hear')} icon="chat" tone="card" center onPress={() => speak(question, language)} /> : null}
+        <Button label={t('game.hear')} icon="chat" tone="card" center onPress={() => speak(question, language)} testID="hear" />
       </View>
 
       {round.show ? (

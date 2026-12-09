@@ -245,7 +245,7 @@ function PictureGameScreen({ picture }: { picture: Picture }) {
 
         {state.done ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: 'rgba(255,247,232,0.95)', alignItems: 'center', gap: space.sm, padding: space.md, borderBottomLeftRadius: 22, borderBottomRightRadius: 22 }}>
-            <Torki size={84} />
+            <Torki size={110} pose="dance" />
             <Txt variant="title" center testID="pic-done">
               {t('game.pictures.done')}
             </Txt>

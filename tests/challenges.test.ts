@@ -5,7 +5,7 @@ import { en } from '@/i18n/en';
 
 describe('Challenge library', () => {
   it('has ten original models across three levels', () => {
-    expect(CHALLENGES).toHaveLength(10);
+    expect(CHALLENGES).toHaveLength(15);
     expect(new Set(CHALLENGES.map((c) => c.level))).toEqual(new Set([1, 2, 3]));
   });
 

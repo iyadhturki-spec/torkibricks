@@ -210,7 +210,7 @@ export default function BrickRain() {
 
         {state.over ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(255,247,232,0.94)', alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.lg }}>
-            <Torki size={110} />
+            <Torki size={120} pose="thumb" />
             <Txt variant="title" center testID="rain-over">
               {t('game.rain.over')}
             </Txt>
