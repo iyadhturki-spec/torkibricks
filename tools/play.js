@@ -9,7 +9,7 @@ const tag = process.env.TAG || '';
 const levels = Number(process.env.LEVELS || 12);
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -31,7 +31,13 @@ const levels = Number(process.env.LEVELS || 12);
     let first = true;
     for (let guard = 0; guard < 80; guard++) {
       if (await vis('win-title').count()) break;
-      const right = (await vis('brick-right').count()) ? vis('brick-right') : vis('option-right');
+      if (await vis('b3d-canvas').count()) {
+        if (first) { await page.waitForTimeout(6000); await shot(`L${String(n).padStart(2, '0')}-play`); first = false; }
+        await page.evaluate(() => globalThis.__torkiSolve && globalThis.__torkiSolve());
+        await page.waitForTimeout(1200);
+        continue;
+      }
+      const right = vis('option-right');
       if (await right.count()) {
         if (first) { await shot(`L${String(n).padStart(2, '0')}-play`); first = false; if (n === 1) { const w = vis('brick-wrong'); if (await w.count()) await w.click(); } }
         await right.click({ timeout: 3000 }).catch(() => {});

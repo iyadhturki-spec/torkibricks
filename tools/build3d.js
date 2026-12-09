@@ -15,7 +15,7 @@ const tag = process.env.TAG || '';
   const shot = async (name) => { await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, `${tag}3d-${name}.png`) }); };
   const tap = async (id) => { await page.locator(`[data-testid="${id}"]:visible`).first().click(); };
   const at = (x, y, layer) => page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x, y, l), [x, y, layer]);
-  const place = async (x, y, layer) => { const p = await at(x, y, layer); await page.mouse.click(p.x, p.y); await page.waitForTimeout(150); };
+  const place = async (x, y, layer) => { await page.locator('[data-testid="b3d-canvas"]').scrollIntoViewIfNeeded(); await page.waitForTimeout(100); const p = await at(x, y, layer); await page.mouse.click(p.x, p.y); await page.waitForTimeout(150); };
 
   await page.goto(base);
   await page.waitForSelector('[data-testid="map-free"]', { timeout: 20000 });

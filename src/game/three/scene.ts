@@ -92,7 +92,7 @@ export class BrickScene {
   private events: SceneEvents = {};
   private angle = 0.6;
   private tilt = 0.62;
-  private distance = 30;
+  private distance = 23;
   private targetY = 2;
   private frame = 0;
   private dirty = true;
@@ -159,7 +159,7 @@ export class BrickScene {
     }
     // Keep tall builds in view.
     this.targetY = Math.max(2, (top * LAYER) / 2);
-    this.distance = Math.max(this.distance, 26 + top * 1.1);
+    this.distance = Math.max(this.distance, 21 + top * 1.6);
     this.dirty = true;
   }
 
@@ -212,8 +212,10 @@ export class BrickScene {
   }
 
   private placeCamera() {
-    const flat = Math.cos(this.tilt) * this.distance;
-    this.camera.position.set(Math.sin(this.angle) * flat, this.targetY + Math.sin(this.tilt) * this.distance, Math.cos(this.angle) * flat);
+    // Step back on tall, narrow screens so the whole plate stays in view.
+    const reach = this.distance * Math.max(1, 1.35 / this.camera.aspect);
+    const flat = Math.cos(this.tilt) * reach;
+    this.camera.position.set(Math.sin(this.angle) * flat, this.targetY + Math.sin(this.tilt) * reach, Math.cos(this.angle) * flat);
     this.camera.lookAt(0, this.targetY, 0);
     this.camera.updateMatrixWorld();
   }

@@ -207,7 +207,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', opacity: locked ? 0.35 : 1 }}>
         <Button label={t('game.b3d.add')} icon="plus" tone={mode === 'add' ? 'ink' : 'card'} onPress={() => { setMode('add'); setNote(null); }} testID="b3d-add" />
-        <Button label={t('game.b3d.move')} icon="pin" tone={mode === 'move' ? 'ink' : 'card'} onPress={() => { setMode('move'); setNote(null); }} testID="b3d-move" />
+        <Button label={t('game.b3d.move')} tone={mode === 'move' ? 'ink' : 'card'} onPress={() => { setMode('move'); setNote(null); }} testID="b3d-move" />
         <Button label={t('game.b3d.turn')} icon="swap" tone="card" onPress={turnPiece} testID="b3d-turn" />
         <Button label={t('game.b3d.remove')} icon="trash" tone="card" disabled={!pickedBrick} onPress={remove} testID="b3d-remove" />
         <Button label={t('common.undo')} icon="undo" tone="card" disabled={past.length === 0} onPress={undo} testID="b3d-undo" />
