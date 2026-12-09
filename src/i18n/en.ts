@@ -434,7 +434,7 @@ export const en = {
       tier2Body: 'The wall shows only the shapes. Look at the picture for the colours.',
       tier3: 'Hard',
       tier3Body: 'Only the small picture helps you. Some bricks need a turn.',
-      names: { steps: 'Steps', house: 'House', tree: 'Apple tree', heart: 'Heart', boat: 'Sailing boat', rocket: 'Rocket', castle: 'Castle' },
+      names: { igloo: 'Igloo', duck: 'Duck', penguin: 'Penguin', police: 'Police car', firetruck: 'Fire truck', monkey: 'Monkey', gorilla: 'Gorilla', steps: 'Steps', house: 'House', tree: 'Apple tree', heart: 'Heart', boat: 'Sailing boat', rocket: 'Rocket', castle: 'Castle' },
       mine: 'My picture',
       make: 'Make your own',
       makeBody: 'Draw a picture with bricks, then play it.',

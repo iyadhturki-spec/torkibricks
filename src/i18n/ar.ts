@@ -451,7 +451,7 @@ export const ar = {
       tier2Body: 'الجدار يُريك الأشكال فقط. انظر إلى الصورة لتعرف الألوان.',
       tier3: 'صعب',
       tier3Body: 'الصورة الصغيرة وحدها تساعدك. بعض المكعبات تحتاج إلى تدوير.',
-      names: { steps: 'دَرَج', house: 'بيت', tree: 'شجرة تفاح', heart: 'قلب', boat: 'قارب شراعي', rocket: 'صاروخ', castle: 'قلعة' },
+      names: { igloo: 'كوخ الثلج', duck: 'بطة', penguin: 'بطريق', police: 'سيارة الشرطة', firetruck: 'سيارة الإطفاء', monkey: 'قرد', gorilla: 'غوريلا', steps: 'دَرَج', house: 'بيت', tree: 'شجرة تفاح', heart: 'قلب', boat: 'قارب شراعي', rocket: 'صاروخ', castle: 'قلعة' },
       mine: 'صورتي',
       make: 'اصنع صورتك',
       makeBody: 'ارسم صورة بالمكعبات ثم العبها.',

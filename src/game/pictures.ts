@@ -69,6 +69,20 @@ export const PICTURES: Picture[] = [
     '.YYBBYY.',
     '.YYYYYY.',
   ]),
+  pictureFromRows('igloo', 1, [
+    '..WWWW..',
+    '.WWWWWW.',
+    'WWWKKWWW',
+    'WWWKKWWW',
+  ]),
+  pictureFromRows('duck', 1, [
+    '..YY....',
+    '..KYOO..',
+    '..YYY...',
+    'YYYYYYY.',
+    '.YYYYY..',
+    '..O..O..',
+  ]),
   pictureFromRows('tree', 2, [
     '...GG...',
     '..GGGG..',
@@ -93,6 +107,28 @@ export const PICTURES: Picture[] = [
     'RRRRRRRR',
     '.RRRRRR.',
   ]),
+  pictureFromRows('penguin', 2, [
+    '..KKKK..',
+    '.KWKKWK.',
+    '.KKOOKK.',
+    '.KWWWWK.',
+    '.KWWWWK.',
+    '.OO..OO.',
+  ]),
+  pictureFromRows('police', 2, [
+    '...RB...',
+    '..WBBW..',
+    'BBWWWWBB',
+    'BBBBBBBB',
+    '.KK..KK.',
+  ]),
+  pictureFromRows('firetruck', 2, [
+    '......B.',
+    'YYYYYYR.',
+    'RRRRRRBR',
+    'RRRRRRRR',
+    '.KK..KK.',
+  ]),
   pictureFromRows('rocket', 3, [
     '...RR...',
     '..RRRR..',
@@ -112,6 +148,22 @@ export const PICTURES: Picture[] = [
     'WWWWWWWW',
     'WWWNNWWW',
     'WWWNNWWW',
+  ]),
+  pictureFromRows('monkey', 3, [
+    '..NNNN..',
+    '.NOOOON.',
+    'NNKOOKNN',
+    '.NOOOON.',
+    '.NNNNNN.',
+    'NN.NN.NN',
+  ]),
+  pictureFromRows('gorilla', 3, [
+    '..KKKK..',
+    '.KNNNNK.',
+    '.KWNNWK.',
+    'KKKNNKKK',
+    'KKKKKKKK',
+    'KK.KK.KK',
   ]),
 ];
 
