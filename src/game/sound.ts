@@ -1,0 +1,93 @@
+/**
+ * Sounds made on the spot with Web Audio, so there are no sound files to license or load.
+ * The click is modelled on two hard plastic parts snapping together: a sharp tick, then a
+ * short hollow knock. Native builds will use the same recipe through expo-audio.
+ */
+type Ctx = AudioContext;
+let ctx: Ctx | null = null;
+let muted = false;
+
+function audio(): Ctx | null {
+  try {
+    const Maker =
+      (globalThis as { AudioContext?: typeof AudioContext }).AudioContext ??
+      (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Maker) return null;
+    ctx = ctx ?? new Maker();
+    if (ctx.state === 'suspended') void ctx.resume();
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
+export function setMuted(value: boolean) {
+  muted = value;
+}
+export const isMuted = () => muted;
+
+function noise(c: Ctx, at: number, length: number, band: number, gain: number) {
+  const frames = Math.floor(c.sampleRate * length);
+  const buffer = c.createBuffer(1, frames, c.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < frames; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / frames) ** 2;
+  const src = c.createBufferSource();
+  src.buffer = buffer;
+  const filter = c.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = band;
+  filter.Q.value = 1.4;
+  const g = c.createGain();
+  g.gain.value = gain;
+  src.connect(filter).connect(g).connect(c.destination);
+  src.start(at);
+}
+
+function tone(c: Ctx, at: number, from: number, to: number, length: number, gain: number, type: OscillatorType = 'sine') {
+  const o = c.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(from, at);
+  o.frequency.exponentialRampToValueAtTime(to, at + length);
+  const g = c.createGain();
+  g.gain.setValueAtTime(gain, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  o.connect(g).connect(c.destination);
+  o.start(at);
+  o.stop(at + length + 0.02);
+}
+
+function play(make: (c: Ctx, now: number) => void) {
+  if (muted) return;
+  const c = audio();
+  if (!c) return;
+  try {
+    make(c, c.currentTime + 0.005);
+  } catch {
+    // Sound is a bonus.
+  }
+}
+
+/** A brick locking onto studs. */
+export const click = () =>
+  play((c, t) => {
+    noise(c, t, 0.018, 4200, 0.9);
+    tone(c, t, 2300, 1500, 0.025, 0.25, 'square');
+    noise(c, t + 0.022, 0.05, 1100, 0.7);
+    tone(c, t + 0.022, 520, 300, 0.07, 0.35);
+  });
+
+/** A brick coming off. */
+export const unclick = () =>
+  play((c, t) => {
+    noise(c, t, 0.03, 1800, 0.5);
+    tone(c, t, 380, 620, 0.05, 0.2);
+  });
+
+/** A soft "not there". */
+export const nope = () => play((c, t) => tone(c, t, 220, 160, 0.12, 0.2, 'triangle'));
+
+/** A layer or a level done. */
+export const cheer = () =>
+  play((c, t) => {
+    [523, 659, 784, 1047].forEach((f, i) => tone(c, t + i * 0.09, f, f, 0.22, 0.22, 'triangle'));
+  });

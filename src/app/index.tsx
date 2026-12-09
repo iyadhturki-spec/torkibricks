@@ -87,24 +87,35 @@ export default function IslandMap() {
         })}
       </View>
 
-      <Chunky
-        tone="go"
-        depth="lg"
-        round="xl"
-        onPress={() => router.push('/free' as Href)}
-        testID="map-free"
-        faceStyle={{ padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-        <View style={{ width: 110, backgroundColor: tone.go.tint, borderRadius: 22, padding: space.sm, direction: 'ltr' }}>
-          <BrickView items={modelBricks('house').map((brick) => ({ brick, isNew: false }))} dimOld={false} height={84} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Txt variant="title" tint={color.white}>
-            {t('game.b3d.free')}
-          </Txt>
-          <Txt tint={color.white}>{t('game.b3d.freeBody')}</Txt>
-        </View>
-        <Icon name="next" size={32} tint={color.white} />
-      </Chunky>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.lg }}>
+        {(
+          [
+            ['go', '/free', 'map-free', 'game.b3d.free', 'game.b3d.freeBody', 'house'],
+            ['stop', '/rain', 'map-rain', 'game.rain.title', 'game.rain.body', 'stairs'],
+          ] as const
+        ).map(([toneName, href, testID, title, body, picture]) => (
+          <Chunky
+            key={href}
+            tone={toneName}
+            depth="lg"
+            round="xl"
+            onPress={() => router.push(href as Href)}
+            testID={testID}
+            style={{ flexGrow: 1, flexBasis: 300 }}
+            faceStyle={{ padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+            <View style={{ width: 110, backgroundColor: tone[toneName].tint, borderRadius: 22, padding: space.sm, direction: 'ltr' }}>
+              <BrickView items={modelBricks(picture).map((brick) => ({ brick, isNew: false }))} dimOld={false} height={84} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Txt variant="title" tint={color.white}>
+                {t(title)}
+              </Txt>
+              <Txt tint={color.white}>{t(body)}</Txt>
+            </View>
+            <Icon name="next" size={32} tint={color.white} />
+          </Chunky>
+        ))}
+      </View>
 
       <Chunky tone="ink" depth="lg" round="xl" faceStyle={{ padding: space.lg, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.lg }}>
         <View style={{ width: 150, backgroundColor: '#3A3558', borderRadius: 22, padding: space.sm, direction: 'ltr' }}>

@@ -38,6 +38,16 @@ const tag = process.env.TAG || '';
   await shot('03-free-turned');
   const p = await at(6, 6, 2); await page.mouse.move(p.x - 200, p.y + 60); await page.mouse.down(); await page.mouse.move(p.x, p.y - 40, { steps: 8 }); await page.mouse.up();
   await shot('04-free-orbit');
+  // Drag the loose green brick with the pointer to a new place.
+  await tap('b3d-view-left');
+  const bricksBefore = await page.evaluate(() => localStorage.getItem('torkibricks:free.v1'));
+  const g = JSON.parse(bricksBefore).find((b) => b.color === 'green');
+  const from = await at(g.x + g.w / 2, g.y + g.d / 2, 1); const to = await at(2.5, 9.5, 0);
+  await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 6 }); await shot('04b-dragging'); await page.mouse.move(to.x, to.y, { steps: 6 }); await page.mouse.up();
+  await page.waitForTimeout(500);
+  const g2 = JSON.parse(await page.evaluate(() => localStorage.getItem('torkibricks:free.v1'))).find((b) => b.color === 'green');
+  console.log('dragged green from', g.x, g.y, 'to', g2.x, g2.y);
+  await shot('04c-dragged');
   await page.goBack();
 
   // Level 1 by hand: the little tower, on a fresh game.
@@ -51,6 +61,16 @@ const tag = process.env.TAG || '';
   await shot('06-level-end');
   console.log('right:', await page.locator('[data-testid="b3d-right"]:visible').first().textContent().catch(() => 'n/a'));
   console.log('won:', await page.locator('[data-testid="win-title"]:visible').count());
+  // Brick Rain: play a few bricks with the buttons.
+  await page.goto(base);
+  await page.waitForSelector('[data-testid="map-rain"]:visible');
+  await tap('map-rain');
+  await page.waitForSelector('[data-testid="rain-wall"]:visible');
+  for (let i = 0; i < 7; i++) { for (let k = 0; k < (i * 3) % 5; k++) await tap(i % 2 ? 'rain-left' : 'rain-right'); if (i % 3 === 0) await tap('rain-turn'); await tap('rain-drop'); await page.waitForTimeout(120); }
+  await shot('07-rain');
+  for (let i = 0; i < 60; i++) { await tap('rain-drop'); if (await page.locator('[data-testid="rain-over"]:visible').count()) break; }
+  await shot('08-rain-over');
+  console.log('rain layers:', await page.locator('[data-testid="rain-layers"]:visible').first().textContent());
   console.log(errors.length ? errors.join('\n') : 'no console errors');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

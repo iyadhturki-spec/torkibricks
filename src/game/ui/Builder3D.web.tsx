@@ -7,6 +7,7 @@ import { BrickView, brick as brickColors, Button, Chunky, color, IconButton, rad
 import { useT } from '@/i18n';
 
 import { isFree, landing, replaced, turned, type Piece } from '../build3d';
+import { click, nope, unclick } from '../sound';
 import { BrickScene, type Pointed } from '../three/scene';
 import type { Builder3DProps } from './Builder3D.types';
 
@@ -41,8 +42,16 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   const changed = useRef(onChange);
   changed.current = onChange;
 
-  const commit = useCallback((next: Brick[], pick: string | null) => {
+  // The brick that was just put down, so the scene can let it fall and settle once.
+  const dropped = useRef<string | null>(null);
+  const [carried, setCarried] = useState<Brick[] | null>(null);
+
+  const commit = useCallback((next: Brick[], pick: string | null, placed = true) => {
     setPast((p) => [...p.slice(-30), live.current.bricks]);
+    dropped.current = placed ? pick : null;
+    if (placed) click();
+    else unclick();
+    setCarried(null);
     setBricks(next);
     setPicked(pick);
     setNote(null);
@@ -67,6 +76,23 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     watcher.observe(canvas);
 
     scene.setEvents({
+      canDrag: (id) => !live.current.locked && isFree(live.current.bricks, id),
+      onDragMove: (id, hit) => {
+        const s = live.current;
+        const b = s.bricks.find((x) => x.id === id);
+        if (!b || !hit) return;
+        scene.setGhost(null);
+        setPicked(id);
+        setCarried(s.bricks.map((x) => (x.id === id ? { ...b, ...landing(s.bricks, b, hit, id) } : x)));
+      },
+      onDragEnd: (id, hit) => {
+        const s = live.current;
+        const b = s.bricks.find((x) => x.id === id);
+        if (!b || !hit) return setCarried(null);
+        const spot = landing(s.bricks, b, hit, id);
+        if (spot.x === b.x && spot.y === b.y && spot.z === b.z) return setCarried(null);
+        commit(s.bricks.map((x) => (x.id === id ? { ...b, ...spot } : x)), id);
+      },
       onHover: (hit: Pointed | null) => {
         const s = live.current;
         if (s.locked || !hit) return scene.setGhost(null);
@@ -89,7 +115,10 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
             setNote(null);
             return;
           }
-          if (!s.picked) return setNote('stuck');
+          if (!s.picked) {
+            nope();
+            return setNote('stuck');
+          }
         }
         const b = s.bricks.find((x) => x.id === s.picked);
         if (!b || hit.brickId === b.id) return;
@@ -106,8 +135,9 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   }, [commit]);
 
   useEffect(() => {
-    sceneRef.current?.setBricks(bricks, picked);
-  }, [bricks, picked]);
+    sceneRef.current?.setBricks(carried ?? bricks, picked, carried ? null : dropped.current);
+    if (!carried) dropped.current = null;
+  }, [bricks, picked, carried]);
 
   useEffect(() => {
     if (locked) sceneRef.current?.setGhost(null);
@@ -133,7 +163,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   const remove = () => {
     if (!pickedBrick) return;
     if (!isFree(bricks, pickedBrick.id)) return setNote('stuck');
-    commit(bricks.filter((b) => b.id !== pickedBrick.id), null);
+    commit(bricks.filter((b) => b.id !== pickedBrick.id), null, false);
   };
   const undo = () => {
     const before = past[past.length - 1];
@@ -149,7 +179,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
 
   return (
     <View style={{ gap: space.md }}>
-      <View style={{ height, borderRadius: radius.lg, backgroundColor: '#E4F1FB', overflow: 'hidden', direction: 'ltr' }}>
+      <View style={{ height, borderRadius: radius.lg, overflow: 'hidden', direction: 'ltr', backgroundImage: 'radial-gradient(120% 90% at 50% 20%, #F4FBFF 0%, #D6ECFB 55%, #BCDDF5 100%)' } as never}>
         {failed ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg }}>
             <Txt center tint={color.inkSoft}>
