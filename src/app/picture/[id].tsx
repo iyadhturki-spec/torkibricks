@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, useWindowDimensions, View } from 'react-native';
 
 import { storage } from '@/data/storage';
-import { Brickling, Button, Chunky, color, Header, Screen, space, Txt } from '@/design';
+import { Button, Torki, Chunky, color, Header, Screen, space, Txt } from '@/design';
 import {
   dropPiece,
   fallPiece,
@@ -245,7 +245,7 @@ function PictureGameScreen({ picture }: { picture: Picture }) {
 
         {state.done ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: 'rgba(255,247,232,0.95)', alignItems: 'center', gap: space.sm, padding: space.md, borderBottomLeftRadius: 22, borderBottomRightRadius: 22 }}>
-            <Brickling tint="blue" size={56} mood="happy" />
+            <Torki size={84} />
             <Txt variant="title" center testID="pic-done">
               {t('game.pictures.done')}
             </Txt>

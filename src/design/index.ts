@@ -9,3 +9,4 @@ export * from './components/Bits';
 export * from './art/Brickling';
 export * from './art/RoleIcon';
 export * from './art/BrickView';
+export * from './art/Torki';

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { storage } from '@/data/storage';
-import { Brickling, Button, Chunky, color, Header, Screen, space, Txt } from '@/design';
+import { Button, Torki, Chunky, color, Header, Screen, space, Txt } from '@/design';
 import { COLS, drop, fall, landingRow, ROWS, slide, start, stepMs, turn, type Rain } from '@/game/rain';
 import { cheer, click } from '@/game/sound';
 import { Glyph, Slice } from '@/game/ui/RainBits';
@@ -210,7 +210,7 @@ export default function BrickRain() {
 
         {state.over ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(255,247,232,0.94)', alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.lg }}>
-            <Brickling tint="blue" size={84} mood="calm" />
+            <Torki size={110} />
             <Txt variant="title" center testID="rain-over">
               {t('game.rain.over')}
             </Txt>

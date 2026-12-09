@@ -29,7 +29,7 @@ export interface Actor {
   layer: number;
   /** Default: a Brickling. */
   kind?: ActorKind;
-  hat?: 'fire' | 'police' | 'gorilla' | 'monkey' | 'duck' | 'penguin';
+  hat?: 'fire' | 'police' | 'gorilla' | 'monkey' | 'duck' | 'penguin' | 'torki';
   /** Cars: drive back and forth this many studs along the road. */
   sway?: number;
 }
@@ -260,6 +260,67 @@ function makeBrickling(tint: keyof typeof brickColors, hat?: Actor['hat']): THRE
   return group;
 }
 
+/**
+ * Turki, the mascot, as a little brick figure: skin-tone head with the same friendly face,
+ * teal thobe, white ghutra and black agal, after the person's own drawing (assets/mascot).
+ */
+function makeTorki(): THREE.Group {
+  const group = new THREE.Group();
+  const head = makeBrickling('orange');
+  head.scale.setScalar(1);
+  for (const part of [...head.children] as THREE.Mesh[]) {
+    if (part.geometry instanceof THREE.CylinderGeometry) head.remove(part);
+    else if (part.geometry instanceof RoundedBoxGeometry) part.material = plastic('#DF9473', false);
+    else if (part.geometry instanceof THREE.CircleGeometry) part.material = new THREE.MeshBasicMaterial({ color: '#D46E5A' });
+  }
+  head.position.y = 0.42;
+  group.add(head);
+
+  const teal = plastic('#51B5C1', false);
+  const thobe = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.52, 0.56, 4, 0.14), teal);
+  thobe.position.y = 0.26;
+  thobe.castShadow = true;
+  group.add(thobe);
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.3, 0.2, 3, 0.07), teal);
+    arm.position.set(sx * 0.44, 0.3, 0.04);
+    arm.rotation.z = sx * 0.3;
+    arm.castShadow = true;
+    group.add(arm);
+    const shoe = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.1, 0.3, 2, 0.045), plastic('#FFFFFF', false));
+    shoe.position.set(sx * 0.17, 0.05, 0.2);
+    group.add(shoe);
+  }
+
+  const white = plastic('#FFFFFF', false);
+  const cap = new THREE.Mesh(new RoundedBoxGeometry(0.96, 0.26, 0.76, 4, 0.12), white);
+  cap.position.y = 1.2;
+  cap.castShadow = true;
+  const back = new THREE.Mesh(new RoundedBoxGeometry(0.96, 0.78, 0.12, 3, 0.05), white);
+  back.position.set(0, 0.88, -0.35);
+  back.castShadow = true;
+  group.add(cap, back);
+  for (const sx of [-1, 1]) {
+    const drape = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.7, 0.56, 3, 0.045), white);
+    drape.position.set(sx * 0.47, 0.9, -0.08);
+    drape.castShadow = true;
+    group.add(drape);
+  }
+  const cord = plastic('#1E143E', false);
+  for (const [r, y] of [
+    [0.36, 1.33],
+    [0.33, 1.4],
+  ]) {
+    const agal = new THREE.Mesh(new THREE.TorusGeometry(r, 0.045, 10, 28), cord);
+    agal.rotation.x = Math.PI / 2;
+    agal.position.y = y;
+    agal.scale.y = 0.82;
+    group.add(agal);
+  }
+  group.scale.setScalar(1.4);
+  return group;
+}
+
 /** A round grey rock. */
 function makeRock(): THREE.Group {
   const group = new THREE.Group();
@@ -388,7 +449,7 @@ function makeTruck(): THREE.Group {
 
 function makeActor(a: Actor): THREE.Group {
   const kind = a.kind ?? 'brickling';
-  const group = kind === 'ice' ? makeIce() : kind === 'rock' ? makeRock() : kind === 'rope' ? makeRope() : kind === 'fire' ? makeFire() : kind === 'car' ? makeCar(a.tint) : kind === 'truck' ? makeTruck() : makeBrickling(a.tint, a.hat);
+  const group = kind === 'ice' ? makeIce() : kind === 'rock' ? makeRock() : kind === 'rope' ? makeRope() : kind === 'fire' ? makeFire() : kind === 'car' ? makeCar(a.tint) : kind === 'truck' ? makeTruck() : a.hat === 'torki' ? makeTorki() : makeBrickling(a.tint, a.hat);
   group.userData.kind = kind;
   return group;
 }

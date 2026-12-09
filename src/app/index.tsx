@@ -1,3 +1,4 @@
+import { Torki } from '@/design/art/Torki';
 import { router, type Href } from 'expo-router';
 import { View } from 'react-native';
 
@@ -36,7 +37,7 @@ export default function IslandMap() {
           }}
         >
           <Brickling tint="yellow" size={32} />
-          <Brickling tint="blue" size={42} />
+          <Torki size={58} />
           <Brickling tint="red" size={32} mood="calm" />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -59,7 +60,7 @@ export default function IslandMap() {
               gap: space.md,
             }}
           >
-            <Brickling tint={WORLD_LOOK[world].tint} size={64} />
+            {world === 'journey' ? <Torki size={92} /> : <Brickling tint={WORLD_LOOK[world].tint} size={64} />}
             <View style={{ flex: 1 }}>
               <Txt variant="title" tint={color.white}>
                 {t(`game.story.worlds.${world}.title`)}

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import type { Brick } from '@/domain/challenges';
-import { BrickView, Brickling, Button, Chunky, color, IconButton, Screen, space, Txt } from '@/design';
+import { BrickView, Brickling, Torki, Button, Chunky, color, IconButton, Screen, space, Txt } from '@/design';
 import { matchedCount, matchesGoal } from '@/game/build3d';
 import { useGame } from '@/game/progress';
 import { cheer, click, siren, splash, thud } from '@/game/sound';
@@ -97,7 +97,7 @@ function StoryScene({ id }: { id: string }) {
       layer: heightAt(scene.land, s.x, s.y),
     });
     const list: NonNullable<Parameters<typeof Builder3D>[0]['actors']> = [
-      { id: 'torki', tint: 'blue', ...(arrived ?? on(scene.torki)) },
+      { id: 'torki', tint: 'blue', hat: 'torki', ...(arrived ?? on(scene.torki)) },
       { id: 'friend', tint: scene.world === 'pond' ? 'red' : 'yellow', ...on(scene.friend) },
     ];
     // Once the truck exists the firefighter is inside it.
@@ -201,7 +201,7 @@ function StoryScene({ id }: { id: string }) {
               direction: 'ltr',
             }}
           >
-            <Brickling tint="blue" size={72} />
+            <Torki size={96} />
             <Brickling tint="yellow" size={72} />
           </View>
           <Txt variant="title" tint={color.white} center testID="story-done">
@@ -236,7 +236,7 @@ function StoryScene({ id }: { id: string }) {
             gap: space.md,
           }}
         >
-          <Brickling tint={helperKind ? HELPER_LOOK[helperKind].card : 'blue'} size={48} mood="calm" />
+          {helperKind ? <Brickling tint={HELPER_LOOK[helperKind].card} size={48} mood="calm" /> : <Torki size={64} />}
           <View style={{ flex: 1 }}>
             <Txt variant="bodyBold" testID="story-goal">
               {t(`game.story.${stage}.${scene.id}`)}
