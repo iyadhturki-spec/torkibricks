@@ -65,6 +65,8 @@ const tag = process.env.TAG || '';
   await page.goto(base);
   await page.waitForSelector('[data-testid="map-rain"]:visible');
   await tap('map-rain');
+  await page.waitForSelector('[data-testid="pic-endless"]:visible');
+  await tap('pic-endless');
   await page.waitForSelector('[data-testid="rain-wall"]:visible');
   for (let i = 0; i < 7; i++) { for (let k = 0; k < (i * 3) % 5; k++) await tap(i % 2 ? 'rain-left' : 'rain-right'); if (i % 3 === 0) await tap('rain-turn'); await tap('rain-drop'); await page.waitForTimeout(120); }
   await shot('07-rain');
