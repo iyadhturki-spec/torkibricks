@@ -6,8 +6,8 @@ import type { Brick } from '@/domain/challenges';
 import { BrickView, Brickling, Button, Chunky, color, IconButton, Screen, space, Txt } from '@/design';
 import { matchedCount, matchesGoal } from '@/game/build3d';
 import { useGame } from '@/game/progress';
-import { cheer, siren, splash } from '@/game/sound';
-import { findPath, getScene, heightAt, helperPath, STORY, truckStart } from '@/game/story';
+import { cheer, click, siren, splash, thud } from '@/game/sound';
+import { findPath, getScene, heightAt, helperPath, landOf, STORY, truckStart, type HelperKind } from '@/game/story';
 import { Builder3D } from '@/game/ui/Builder3D';
 import { Stars } from '@/game/ui/Stars';
 import { useT } from '@/i18n';
@@ -18,6 +18,13 @@ export default function Story() {
 }
 
 type Place = { x: number; y: number; layer: number };
+
+const HELPER_LOOK: Record<HelperKind, { tint: 'orange' | 'white' | 'black' | 'brown'; hat: 'fire' | 'police' | 'gorilla' | 'monkey'; card: 'orange' | 'blue' | 'purple' | 'yellow' }> = {
+  firefighter: { tint: 'orange', hat: 'fire', card: 'orange' },
+  police: { tint: 'white', hat: 'police', card: 'blue' },
+  gorilla: { tint: 'black', hat: 'gorilla', card: 'purple' },
+  monkey: { tint: 'brown', hat: 'monkey', card: 'orange' },
+};
 
 function StoryScene({ id }: { id: string }) {
   const { t } = useT();
@@ -93,13 +100,8 @@ function StoryScene({ id }: { id: string }) {
     ];
     // Once the truck exists the firefighter is inside it.
     if (scene.helper && !(scene.truck && truck)) {
-      const fire = scene.helper.kind === 'firefighter';
-      list.push({
-        id: 'helper',
-        tint: fire ? 'orange' : 'white',
-        hat: fire ? 'fire' : 'police',
-        ...(helperAt ?? on(scene.helper.at)),
-      });
+      const look = HELPER_LOOK[scene.helper.kind];
+      list.push({ id: 'helper', tint: look.tint, hat: look.hat, ...(helperAt ?? on(scene.helper.at)) });
     }
     if (truck)
       list.push({
@@ -108,7 +110,10 @@ function StoryScene({ id }: { id: string }) {
         kind: 'truck',
         ...(helperAt ?? truck),
       });
-    if (scene.hazard?.kind === 'fire' && !cleared) scene.hazard.cells.forEach((c, i) => list.push({ id: `fire${i}`, tint: 'orange', kind: 'fire', ...on(c) }));
+    const trouble = scene.hazard?.kind;
+    if (scene.hazard && !cleared && (trouble === 'fire' || trouble === 'rock' || trouble === 'rope')) {
+      scene.hazard.cells.forEach((c, i) => list.push({ id: `${trouble}${i}`, tint: 'orange', kind: trouble, ...on(c) }));
+    }
     (scene.hazard?.cars ?? []).forEach((c, i) =>
       list.push({
         id: `car${i}`,
@@ -128,7 +133,9 @@ function StoryScene({ id }: { id: string }) {
       ...c,
       layer: heightAt(scene.land, c.x, c.y),
     }));
-    return [...actors.filter((a) => a.kind !== 'fire' && a.kind !== 'car'), ...hazard];
+    // The place where the vine ladder will hang stays free too.
+    const ladder = (scene.reward ?? []).flatMap((b) => [0, 1].flatMap((dy) => [{ x: b.x, y: b.y + dy, layer: b.z }, { x: b.x, y: b.y + dy, layer: b.z + 1 }]));
+    return [...actors.filter((a) => !a.kind || a.kind === 'brickling' || a.kind === 'truck'), ...hazard, ...ladder];
   }, [scene, actors]);
 
   if (!scene) {
@@ -147,7 +154,10 @@ function StoryScene({ id }: { id: string }) {
     if (walk?.actorId !== 'torki') {
       // The helper has arrived: the fire goes out, or the cars stop. Now it is Torki's turn.
       if (last) setHelperAt(last);
-      if (scene.hazard?.kind === 'fire') splash();
+      const trouble = scene.hazard?.kind;
+      if (trouble === 'fire') splash();
+      else if (trouble === 'rock') thud();
+      else if (trouble === 'rope') click();
       setTimeout(() => {
         setCleared(true);
         setWalk(null);
@@ -161,6 +171,7 @@ function StoryScene({ id }: { id: string }) {
     setTimeout(() => setDone(true), 900);
   };
   const helperKind = scene.helper?.kind;
+  const land = landOf(scene, cleared);
   const stage = !scene.hazard ? 'goals' : cleared ? 'after' : 'goals';
   const truckRight = scene.truck && !truck ? matchedCount(built, scene.truck) : 0;
 
@@ -219,7 +230,7 @@ function StoryScene({ id }: { id: string }) {
             gap: space.md,
           }}
         >
-          <Brickling tint={helperKind === 'firefighter' ? 'orange' : 'blue'} size={48} mood="calm" />
+          <Brickling tint={helperKind ? HELPER_LOOK[helperKind].card : 'blue'} size={48} mood="calm" />
           <View style={{ flex: 1 }}>
             <Txt variant="bodyBold" testID="story-goal">
               {t(`game.story.${stage}.${scene.id}`)}
@@ -248,7 +259,7 @@ function StoryScene({ id }: { id: string }) {
           ) : null}
         </Chunky>
       )}
-      <Builder3D key={table} colors={scene.colors} sizes={scene.sizes} fixed={scene.land} water={scene.water} actors={actors} blocked={blocked} walk={walk} onWalkDone={onWalkDone} onChange={setBuilt} locked={Boolean(walk)} height={440} />
+      <Builder3D key={table} colors={scene.colors} sizes={scene.sizes} fixed={land} water={scene.water} actors={actors} blocked={blocked} walk={walk} onWalkDone={onWalkDone} onChange={setBuilt} locked={Boolean(walk)} height={440} />
     </Screen>
   );
 }

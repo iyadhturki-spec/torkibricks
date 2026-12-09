@@ -114,4 +114,35 @@ describe('Story scenes', () => {
       for (const car of scene.hazard!.cars!) expect(path.some((n) => n.x === car.x && n.y === car.y)).toBe(false);
     });
   });
+
+  describe('Jungle', () => {
+    it('the gorilla needs a bridge to reach the rocks; then the way is free', () => {
+      const scene = getScene('boulder')!;
+      expect(helperPath(scene, [])).toBeNull();
+      const built = put(scene, [], 2, 4, 9, 1);
+      const way = helperPath(scene, built)!;
+      expect(way[way.length - 1]).toMatchObject({ x: 7 });
+      expect(findPath(scene, built, true)).not.toBeNull();
+    });
+
+    it('the monkey climbs two layers at once: one step is enough for her, not for Torki', () => {
+      const scene = getScene('vine')!;
+      expect(helperPath(scene, [])).toBeNull();
+      const built = put(scene, [], 2, 2, 5, 6);
+      const way = helperPath(scene, built)!;
+      expect(way[way.length - 1].layer).toBe(3);
+      // Without the vine ladder Torki could not follow; with it he can.
+      expect(findPath({ ...scene, reward: undefined }, built, true)).toBeNull();
+      expect(findPath(scene, built, true)).not.toBeNull();
+    });
+
+    it('the waterfall: a bridge for both, and the monkey lets the ladder down', () => {
+      const scene = getScene('falls')!;
+      expect(helperPath(scene, [])).toBeNull();
+      const built = put(scene, [], 4, 2, 5, 6);
+      expect(helperPath(scene, built)).not.toBeNull();
+      expect(findPath({ ...scene, reward: undefined }, built, true)).toBeNull();
+      expect(findPath(scene, built, true)).not.toBeNull();
+    });
+  });
 });

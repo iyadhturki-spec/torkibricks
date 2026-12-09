@@ -452,7 +452,7 @@ export const en = {
     story: {
       title: "Torki's journey",
       body: 'Torki wants to reach his friend. Build him a way!',
-      scenes: { river: 'The river', cliff: 'The cliff', hill: 'The hill across the water', fire: 'Fire on the bridge', truck: 'The fire truck', crossing: 'The busy road' },
+      scenes: { river: 'The river', cliff: 'The cliff', hill: 'The hill across the water', fire: 'Fire on the bridge', truck: 'The fire truck', crossing: 'The busy road', boulder: 'Rocks on the bridge', vine: 'The vine ladder', falls: 'Over the river, up the cliff' },
       goals: {
         river: 'The water is in the way. Build a bridge.',
         cliff: 'The cliff is too high for one hop. Build steps.',
@@ -460,11 +460,22 @@ export const en = {
         fire: 'Fire on the bridge! The firefighter is up on the hill. Build her a step down.',
         truck: 'A big fire on the road! The firefighter needs her truck. Build it like the picture.',
         crossing: 'Too many cars! The police officer can stop them. Build her a bridge.',
+        boulder: 'Rocks block the bridge! The gorilla is strong enough to push them. Build him a bridge.',
+        vine: 'The cliff is very high. The monkey climbs two bricks at once. Build her one step.',
+        falls: 'A river, then a cliff. Build a bridge. The monkey will do the climbing.',
       },
       after: {
         fire: 'The fire is out. Torki can cross the bridge!',
         truck: 'The fire is out. The road is free!',
         crossing: 'The cars have stopped. Torki can cross!',
+        boulder: 'The rocks are gone. The bridge is free!',
+        vine: 'The monkey let the vine ladder down. Up you go, Torki!',
+        falls: 'The ladder is down. Torki can climb!',
+      },
+      worlds: {
+        journey: { title: "Torki's journey", body: 'Torki wants to reach his friend. Build him a way!' },
+        rescue: { title: 'Rescue Town', body: 'Torki needs a helper. Build the way for the firefighter and the police officer!' },
+        jungle: { title: 'The Jungle', body: 'The gorilla is strong and the monkey climbs high. Build the way for them!' },
       },
       rescueTitle: 'Rescue Town',
       rescueBody: 'Torki needs a helper. Build the way for the firefighter and the police officer!',

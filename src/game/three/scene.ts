@@ -19,7 +19,7 @@ const STUD_H = 0.2;
 const DROP_MS = 260;
 const HOP_MS = 250;
 
-export type ActorKind = 'brickling' | 'fire' | 'car' | 'truck';
+export type ActorKind = 'brickling' | 'fire' | 'car' | 'truck' | 'rock' | 'rope';
 
 export interface Actor {
   id: string;
@@ -29,7 +29,7 @@ export interface Actor {
   layer: number;
   /** Default: a Brickling. */
   kind?: ActorKind;
-  hat?: 'fire' | 'police';
+  hat?: 'fire' | 'police' | 'gorilla' | 'monkey';
   /** Cars: drive back and forth this many studs along the road. */
   sway?: number;
 }
@@ -202,7 +202,63 @@ function makeBrickling(tint: keyof typeof brickColors, hat?: Actor['hat']): THRE
     badge.position.set(0, 0.93, 0.47);
     group.add(cap, peak, badge);
   }
-  group.scale.setScalar(1.45);
+  if (hat === 'gorilla' || hat === 'monkey') {
+    // A lighter muzzle, round ears, and arms (long and strong for the gorilla) or a curly tail (monkey).
+    const pale = new THREE.MeshBasicMaterial({ color: hat === 'gorilla' ? '#8A84A3' : '#F3D3A2' });
+    const muzzle = new THREE.Mesh(new THREE.CircleGeometry(0.21, 20), pale);
+    muzzle.position.set(0, 0.31, 0.332);
+    muzzle.scale.y = 0.72;
+    group.add(muzzle);
+    for (const sx of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(hat === 'monkey' ? 0.17 : 0.11, 14, 10), body);
+      ear.position.set(sx * 0.47, hat === 'monkey' ? 0.58 : 0.66, 0);
+      ear.scale.x = 0.6;
+      ear.castShadow = true;
+      group.add(ear);
+      if (hat === 'gorilla') {
+        const arm = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.62, 0.3, 3, 0.1), body);
+        arm.position.set(sx * 0.56, 0.3, 0.05);
+        arm.castShadow = true;
+        group.add(arm);
+      }
+    }
+    if (hat === 'monkey') {
+      const tail = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 18, Math.PI * 1.4), body);
+      tail.position.set(0.42, 0.42, -0.32);
+      tail.rotation.y = Math.PI / 2;
+      group.add(tail);
+    }
+  }
+  group.scale.setScalar(hat === 'gorilla' ? 1.85 : 1.45);
+  return group;
+}
+
+/** A round grey rock. */
+function makeRock(): THREE.Group {
+  const group = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ color: '#9A96A8', roughness: 0.9, flatShading: true });
+  const big = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 1), stone);
+  big.position.y = 0.5;
+  big.scale.y = 0.85;
+  big.castShadow = true;
+  group.add(big);
+  return group;
+}
+
+/** A coiled rope with a knot: the vine ladder, still tied up. */
+function makeRope(): THREE.Group {
+  const group = new THREE.Group();
+  const hemp = plastic('#C9924E', false);
+  for (let i = 0; i < 3; i++) {
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(0.34 - i * 0.03, 0.09, 10, 24), hemp);
+    coil.rotation.x = Math.PI / 2;
+    coil.position.y = 0.1 + i * 0.15;
+    coil.castShadow = true;
+    group.add(coil);
+  }
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), plastic(brickColors.green.top, false));
+  knot.position.y = 0.6;
+  group.add(knot);
   return group;
 }
 
@@ -294,7 +350,7 @@ function makeTruck(): THREE.Group {
 
 function makeActor(a: Actor): THREE.Group {
   const kind = a.kind ?? 'brickling';
-  const group = kind === 'fire' ? makeFire() : kind === 'car' ? makeCar(a.tint) : kind === 'truck' ? makeTruck() : makeBrickling(a.tint, a.hat);
+  const group = kind === 'rock' ? makeRock() : kind === 'rope' ? makeRope() : kind === 'fire' ? makeFire() : kind === 'car' ? makeCar(a.tint) : kind === 'truck' ? makeTruck() : makeBrickling(a.tint, a.hat);
   group.userData.kind = kind;
   return group;
 }

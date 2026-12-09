@@ -104,3 +104,10 @@ export const splash = () =>
     noise(c, t, 0.35, 2600, 0.5);
     tone(c, t + 0.05, 900, 300, 0.3, 0.12);
   });
+
+/** Something heavy rolls away. */
+export const thud = () =>
+  play((c, t) => {
+    tone(c, t, 140, 55, 0.35, 0.4);
+    noise(c, t, 0.12, 500, 0.6);
+  });

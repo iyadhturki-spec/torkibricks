@@ -13,16 +13,22 @@ export interface Spot {
   y: number;
 }
 
-export type StoryWorld = 'journey' | 'rescue';
-export type HelperKind = 'firefighter' | 'police';
+export type StoryWorld = 'journey' | 'rescue' | 'jungle';
+export const WORLDS: StoryWorld[] = ['journey', 'rescue', 'jungle'];
+export type HelperKind = 'firefighter' | 'police' | 'gorilla' | 'monkey';
 
 export interface StoryScene {
   id: string;
   world: StoryWorld;
-  /** A helper with one ability: the firefighter puts out fire, the police officer stops traffic. */
+  /**
+   * A helper with one ability: the firefighter puts out fire, the police officer stops traffic,
+   * the gorilla pushes rocks away, the monkey climbs two layers in one hop and unties the rope.
+   */
   helper?: { kind: HelperKind; at: Spot };
   /** Something Torki will not pass until the helper has dealt with it. */
-  hazard?: { kind: 'fire' | 'traffic'; cells: Spot[]; cars?: Spot[] };
+  hazard?: { kind: 'fire' | 'traffic' | 'rock' | 'rope'; cells: Spot[]; cars?: Spot[] };
+  /** Land that appears once the helper has done the job: the vine ladder the monkey lets down. */
+  reward?: Brick[];
   /** The helper needs a vehicle first: the child builds it from this model. */
   truck?: Brick[];
   /** Land that is part of the place and cannot be moved. */
@@ -159,6 +165,65 @@ export const STORY: StoryScene[] = [
       [2, 4],
     ],
   },
+  {
+    // Jungle. The gorilla lives on a little island; rocks block the bridge.
+    id: 'boulder',
+    world: 'jungle',
+    land: [
+      block('b1', 0, 0, 0, 5, 12, 'green'),
+      block('b2', 5, 7, 0, 2, 2, 'brown'),
+      block('b3', 9, 0, 0, 3, 2, 'brown'),
+      block('b4', 7, 4, 0, 5, 8, 'green'),
+    ],
+    water: [...cells(5, 6, 0, 6), ...cells(5, 6, 9, 11), ...cells(7, 11, 2, 3), ...cells(7, 8, 0, 1)],
+    torki: { x: 10, y: 9 },
+    friend: { x: 1, y: 6 },
+    helper: { kind: 'gorilla', at: { x: 10, y: 0 } },
+    hazard: { kind: 'rock', cells: cells(5, 6, 7, 8) },
+    colors: ['yellow', 'orange', 'red'],
+    sizes: [
+      [2, 2],
+      [2, 4],
+    ],
+  },
+  {
+    // The cliff is three bricks high. The monkey climbs two at a time, so one step is enough for her.
+    id: 'vine',
+    world: 'jungle',
+    land: [block('v1', 0, 0, 0, 5, 12, 'brown'), block('v2', 0, 0, 1, 5, 12, 'brown'), block('v3', 0, 0, 2, 5, 12, 'green')],
+    water: [],
+    torki: { x: 9, y: 8 },
+    friend: { x: 2, y: 6 },
+    helper: { kind: 'monkey', at: { x: 8, y: 4 } },
+    hazard: { kind: 'rope', cells: [{ x: 4, y: 1 }] },
+    reward: [block('vr1', 6, 1, 0, 1, 2, 'brown'), block('vr2', 5, 1, 0, 1, 2, 'brown'), block('vr3', 5, 1, 1, 1, 2, 'brown')],
+    colors: ['yellow', 'purple', 'white'],
+    sizes: [
+      [1, 2],
+      [2, 2],
+    ],
+  },
+  {
+    id: 'falls',
+    world: 'jungle',
+    land: [
+      block('w1', 8, 0, 0, 4, 12, 'green'),
+      block('w2', 0, 0, 0, 6, 12, 'green'),
+      block('w3', 0, 0, 1, 3, 12, 'brown'),
+      block('w4', 0, 0, 2, 3, 12, 'green'),
+    ],
+    water: strip(6, 7),
+    torki: { x: 10, y: 7 },
+    friend: { x: 1, y: 6 },
+    helper: { kind: 'monkey', at: { x: 10, y: 3 } },
+    hazard: { kind: 'rope', cells: [{ x: 2, y: 1 }] },
+    reward: [block('wr1', 3, 1, 1, 1, 2, 'brown')],
+    colors: ['red', 'yellow', 'blue'],
+    sizes: [
+      [2, 2],
+      [2, 4],
+    ],
+  },
 ];
 
 export const getScene = (id: string) => STORY.find((s) => s.id === id);
@@ -174,8 +239,11 @@ export function heightAt(bricks: Brick[], x: number, y: number): number {
 
 type Node = Spot & { layer: number };
 
+/** The fixed land of a scene; the reward (a vine ladder) is part of it once the helper is done. */
+export const landOf = (scene: StoryScene, cleared: boolean): Brick[] => (cleared && scene.reward ? [...scene.land, ...scene.reward] : scene.land);
+
 /** Breadth-first search over places one can stand, hopping one cell and at most one layer at a time. */
-function search(scene: StoryScene, built: Brick[], from: Spot, isGoal: (n: Node) => boolean, banned: Spot[]): Node[] | null {
+function search(scene: StoryScene, built: Brick[], from: Spot, isGoal: (n: Node) => boolean, banned: Spot[], climb = 1): Node[] | null {
   const all = [...scene.land, ...built];
   const wet = new Set(scene.water.map((s) => `${s.x},${s.y}`));
   const no = new Set(banned.map((s) => `${s.x},${s.y}`));
@@ -210,7 +278,7 @@ function search(scene: StoryScene, built: Brick[], from: Spot, isGoal: (n: Node)
       [0, -1],
       [-1, 0],
     ]) {
-      for (const dl of [0, 1, -1]) {
+      for (const dl of climb > 1 ? [0, 1, -1, 2, -2] : [0, 1, -1]) {
         const next = { x: here.x + dx, y: here.y + dy, layer: here.layer + dl };
         if (next.layer < 0 || cameFrom.has(key(next)) || !floor(next.x, next.y, next.layer)) continue;
         cameFrom.set(key(next), here);
@@ -233,6 +301,7 @@ function search(scene: StoryScene, built: Brick[], from: Spot, isGoal: (n: Node)
  */
 export function findPath(scene: StoryScene, built: Brick[], cleared = false): Node[] | null {
   if (scene.hazard && !cleared) return null;
+  if (scene.reward) scene = { ...scene, land: landOf(scene, true) };
   const goalLayer = heightAt(scene.land, scene.friend.x, scene.friend.y);
   const path = search(scene, built, scene.torki, (n) => n.x === scene.friend.x && n.y === scene.friend.y && n.layer === goalLayer, scene.hazard?.cars ?? []);
   // Stop one cell short: Torki stands next to his friend, not on top of him.
@@ -248,7 +317,7 @@ export function helperPath(scene: StoryScene, built: Brick[], from: Spot | undef
   if (!hazard || !from) return null;
   const near = (n: Node) =>
     hazard.cells.some((c) => Math.abs(c.x - n.x) + Math.abs(c.y - n.y) === 1 && Math.abs(heightAt(scene.land, c.x, c.y) - n.layer) <= 1);
-  return search(scene, built, from, near, hazard.cells);
+  return search(scene, built, from, near, hazard.cells, scene.helper?.kind === 'monkey' ? 2 : 1);
 }
 
 /** Where a truck built from these bricks starts to drive: the middle of the build, on the ground. */

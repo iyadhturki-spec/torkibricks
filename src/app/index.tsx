@@ -4,7 +4,13 @@ import { View } from 'react-native';
 import { BrickView, Brickling, Button, Chunky, color, Icon, Screen, space, tone, Txt } from '@/design';
 import { ISLANDS, modelBricks, WEEKLY } from '@/game/levels';
 import { doneOnIsland, useGame } from '@/game/progress';
-import { STORY } from '@/game/story';
+import { STORY, WORLDS } from '@/game/story';
+
+const WORLD_LOOK = {
+  journey: { tone: 'sky', tint: 'blue' },
+  rescue: { tone: 'stop', tint: 'orange' },
+  jungle: { tone: 'go', tint: 'purple' },
+} as const;
 import { Stars } from '@/game/ui/Stars';
 import { clock } from '@/game/ui/format';
 import { useT } from '@/i18n';
@@ -42,8 +48,8 @@ export default function IslandMap() {
         <Button label={t('game.language')} icon="globe" tone="card" onPress={() => setLanguage(language === 'ar' ? 'en' : 'ar')} testID="map-language" />
       </View>
 
-      {(['journey', 'rescue'] as const).map((world) => (
-        <Chunky key={world} tone={world === 'rescue' ? 'stop' : 'sky'} depth="lg" round="xl" faceStyle={{ padding: space.lg, gap: space.md }}>
+      {WORLDS.map((world) => (
+        <Chunky key={world} tone={WORLD_LOOK[world].tone} depth="lg" round="xl" faceStyle={{ padding: space.lg, gap: space.md }}>
           <View
             style={{
               flexDirection: 'row',
@@ -51,12 +57,12 @@ export default function IslandMap() {
               gap: space.md,
             }}
           >
-            <Brickling tint={world === 'rescue' ? 'orange' : 'blue'} size={64} />
+            <Brickling tint={WORLD_LOOK[world].tint} size={64} />
             <View style={{ flex: 1 }}>
               <Txt variant="title" tint={color.white}>
-                {t(world === 'rescue' ? 'game.story.rescueTitle' : 'game.story.title')}
+                {t(`game.story.worlds.${world}.title`)}
               </Txt>
-              <Txt tint={color.white}>{t(world === 'rescue' ? 'game.story.rescueBody' : 'game.story.body')}</Txt>
+              <Txt tint={color.white}>{t(`game.story.worlds.${world}.body`)}</Txt>
             </View>
             <Brickling tint="yellow" size={48} mood="calm" />
           </View>
