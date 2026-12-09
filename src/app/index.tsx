@@ -4,6 +4,8 @@ import { View } from 'react-native';
 import { BrickView, Brickling, Button, Chunky, color, Icon, Screen, space, tone, Txt } from '@/design';
 import { ISLANDS, modelBricks, WEEKLY } from '@/game/levels';
 import { doneOnIsland, useGame } from '@/game/progress';
+import { STORY } from '@/game/story';
+import { Stars } from '@/game/ui/Stars';
 import { clock } from '@/game/ui/format';
 import { useT } from '@/i18n';
 import { useApp } from '@/state';
@@ -33,6 +35,41 @@ export default function IslandMap() {
         </View>
         <Button label={t('game.language')} icon="globe" tone="card" onPress={() => setLanguage(language === 'ar' ? 'en' : 'ar')} testID="map-language" />
       </View>
+
+      <Chunky tone="sky" depth="lg" round="xl" faceStyle={{ padding: space.lg, gap: space.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <Brickling tint="blue" size={64} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="title" tint={color.white}>
+              {t('game.story.title')}
+            </Txt>
+            <Txt tint={color.white}>{t('game.story.body')}</Txt>
+          </View>
+          <Brickling tint="yellow" size={48} mood="calm" />
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+          {STORY.map((scene, i) => {
+            const won = stars[`story-${scene.id}`] ?? 0;
+            const open = i === 0 || Boolean(stars[`story-${STORY[i - 1].id}`]);
+            return (
+              <Chunky
+                key={scene.id}
+                tone={open ? 'card' : 'quiet'}
+                depth="lg"
+                onPress={open ? () => router.push(`/story/${scene.id}` as Href) : undefined}
+                testID={`story-${scene.id}`}
+                style={{ flexGrow: 1, flexBasis: 170 }}
+                faceStyle={{ padding: space.md, alignItems: 'center', gap: 2, minHeight: 96, justifyContent: 'center' }}>
+                {open ? <Txt variant="title">{i + 1}</Txt> : <Icon name="lock" size={28} tint={color.inkFaint} />}
+                <Txt variant="label" center tint={open ? color.inkSoft : color.inkFaint}>
+                  {t(`game.story.scenes.${scene.id}`)}
+                </Txt>
+                {won ? <Stars count={won} size={18} /> : null}
+              </Chunky>
+            );
+          })}
+        </View>
+      </Chunky>
 
       <Txt variant="display" accessibilityRole="header">
         {t('game.pick')}

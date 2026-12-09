@@ -17,6 +17,15 @@ const GAP = 0.04;
 const STUD_R = 0.3;
 const STUD_H = 0.2;
 const DROP_MS = 260;
+const HOP_MS = 250;
+
+export interface Actor {
+  id: string;
+  tint: keyof typeof brickColors;
+  x: number;
+  y: number;
+  layer: number;
+}
 
 export interface Pointed {
   /** Stud coordinates on the plate (fractional). */
@@ -122,11 +131,53 @@ function groundShadow(): THREE.Mesh {
   return mesh;
 }
 
+/** A Brickling in 3D: a small brick with a face, the story's characters. */
+function makeActor(tint: keyof typeof brickColors): THREE.Group {
+  const c = brickColors[tint];
+  const group = new THREE.Group();
+  const body = plastic(c.top, false);
+  const torso = new THREE.Mesh(new RoundedBoxGeometry(0.86, 0.8, 0.66, 4, 0.16), body);
+  torso.position.y = 0.4;
+  torso.castShadow = true;
+  group.add(torso);
+  for (const sx of [-0.2, 0.2]) {
+    const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.14, 18), body);
+    stud.position.set(sx, 0.86, 0);
+    stud.castShadow = true;
+    group.add(stud);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    eye.position.set(sx * 0.95, 0.5, 0.31);
+    eye.scale.z = 0.5;
+    group.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), new THREE.MeshBasicMaterial({ color: ui.ink }));
+    pupil.position.set(sx * 0.95 + 0.015, 0.49, 0.37);
+    pupil.scale.z = 0.5;
+    group.add(pupil);
+    const cheek = new THREE.Mesh(new THREE.CircleGeometry(0.07, 14), new THREE.MeshBasicMaterial({ color: c.stud }));
+    cheek.position.set(sx * 1.55, 0.3, 0.335);
+    group.add(cheek);
+  }
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.028, 8, 16, Math.PI), new THREE.MeshBasicMaterial({ color: ui.ink }));
+  smile.position.set(0, 0.33, 0.335);
+  smile.rotation.z = Math.PI;
+  group.add(smile);
+  group.scale.setScalar(1.45);
+  return group;
+}
+
+const waterMaterial = new THREE.MeshPhysicalMaterial({ color: 0x4fb4f0, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.88 });
+const waterGeo = new THREE.BoxGeometry(1.001, 0.34, 1.001);
+
 export class BrickScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
   private bricks = new THREE.Group();
+  private terrain = new THREE.Group();
+  private water = new THREE.Group();
+  private actors = new THREE.Group();
+  private walks = new Map<string, { path: { x: number; y: number; layer: number }[]; began: number; done: () => void }>();
+  private landTop = 0;
   private ghost = new THREE.Group();
   private plate: THREE.Mesh;
   private ray = new THREE.Raycaster();
@@ -149,7 +200,7 @@ export class BrickScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
 
@@ -191,7 +242,7 @@ export class BrickScene {
     studs.receiveShadow = true;
     studs.castShadow = true;
     this.scene.add(studs);
-    this.scene.add(this.bricks, this.ghost);
+    this.scene.add(this.terrain, this.water, this.bricks, this.ghost, this.actors);
 
     this.listen();
     this.loop();
@@ -213,8 +264,64 @@ export class BrickScene {
       top = Math.max(top, b.z + 1);
     }
     // Keep tall builds in view.
+    top = Math.max(top, this.landTop);
     this.targetY = Math.max(2, (top * LAYER) / 2);
     this.distance = Math.max(this.distance, 21 + top * 1.6);
+    this.dirty = true;
+  }
+
+  /** Land that belongs to the place: drawn like bricks, but it stays put. */
+  setTerrain(list: Brick[]) {
+    this.terrain.clear();
+    this.landTop = 0;
+    for (const b of list) {
+      const mesh = makeBrick(b, 'solid');
+      mesh.userData.brickId = b.id;
+      this.terrain.add(mesh);
+      this.landTop = Math.max(this.landTop, b.z + 1);
+    }
+    this.dirty = true;
+  }
+
+  setWater(cells: { x: number; y: number }[]) {
+    this.water.clear();
+    if (cells.length === 0) return;
+    const mesh = new THREE.InstancedMesh(waterGeo, waterMaterial, cells.length);
+    const m = new THREE.Matrix4();
+    cells.forEach((c, i) => {
+      m.setPosition(c.x + 0.5 - PLATE / 2, 0.17, c.y + 0.5 - PLATE / 2);
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.receiveShadow = true;
+    this.water.add(mesh);
+    this.dirty = true;
+  }
+
+  private actorPlace(a: { x: number; y: number; layer: number }) {
+    return new THREE.Vector3(a.x + 0.5 - PLATE / 2, a.layer * LAYER + (a.layer > 0 ? STUD_H * 0.6 : STUD_H), a.y + 0.5 - PLATE / 2);
+  }
+
+  /** Put the characters where they stand. A character that is walking keeps walking. */
+  setActors(list: Actor[]) {
+    for (const a of list) {
+      let mesh = this.actors.children.find((c) => c.userData.actorId === a.id);
+      if (!mesh) {
+        mesh = makeActor(a.tint);
+        mesh.userData.actorId = a.id;
+        this.actors.add(mesh);
+      }
+      if (!this.walks.has(a.id)) mesh.position.copy(this.actorPlace(a));
+    }
+    for (const c of [...this.actors.children]) {
+      if (!list.some((a) => a.id === c.userData.actorId)) this.actors.remove(c);
+    }
+    this.dirty = true;
+  }
+
+  /** Send a character hopping along a path, one cell per hop. */
+  walk(actorId: string, path: { x: number; y: number; layer: number }[], done: () => void) {
+    if (path.length < 2) return done();
+    this.walks.set(actorId, { path, began: performance.now(), done });
     this.dirty = true;
   }
 
@@ -293,9 +400,31 @@ export class BrickScene {
       }
       this.dirty = true;
     }
+    if (this.walks.size > 0) {
+      const now = performance.now();
+      for (const [id, w] of [...this.walks]) {
+        const mesh = this.actors.children.find((c) => c.userData.actorId === id);
+        const t = (now - w.began) / HOP_MS;
+        const i = Math.min(Math.floor(t), w.path.length - 2);
+        const f = Math.min(1, t - i);
+        if (mesh) {
+          const a = this.actorPlace(w.path[i]);
+          const b = this.actorPlace(w.path[i + 1]);
+          mesh.position.lerpVectors(a, b, f);
+          mesh.position.y += Math.sin(f * Math.PI) * 0.55;
+        }
+        if (t >= w.path.length - 1) {
+          this.walks.delete(id);
+          w.done();
+        }
+      }
+      this.dirty = true;
+    }
     if (!this.dirty) return;
     this.dirty = false;
     this.placeCamera();
+    // Characters always look at the child.
+    for (const actor of this.actors.children) actor.rotation.y = this.angle;
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -305,7 +434,7 @@ export class BrickScene {
     this.placeCamera();
     this.ray.setFromCamera(ndc, this.camera);
     const solid = this.bricks.children.filter((c) => c.userData.brickId !== ignoreId);
-    const hits = this.ray.intersectObjects([this.plate, ...solid], true).filter((h) => !h.object.userData.halo);
+    const hits = this.ray.intersectObjects([this.plate, ...this.terrain.children, ...solid], true).filter((h) => !h.object.userData.halo);
     const hit = hits[0];
     if (!hit) return null;
     let owner: THREE.Object3D | null = hit.object;

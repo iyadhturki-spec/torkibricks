@@ -11,6 +11,8 @@ import { click, nope, unclick } from '../sound';
 import { BrickScene, type Pointed } from '../three/scene';
 import type { Builder3DProps } from './Builder3D.types';
 
+const NO_LAND: Brick[] = [];
+const isLand = (id?: string) => Boolean(id && id.startsWith('land:'));
 let nextId = 1;
 const newId = () => `b${Date.now().toString(36)}${nextId++}`;
 
@@ -23,7 +25,7 @@ function Arrow({ turn }: { turn: number }) {
 }
 
 /** The 3D building table with its controls: choose a piece, turn it, tap where it goes. */
-export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380 }: Builder3DProps) {
+export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone }: Builder3DProps) {
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<BrickScene | null>(null);
@@ -36,8 +38,11 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   const [note, setNote] = useState<string | null>(null);
 
   // The scene's event handlers must always see the latest state.
-  const live = useRef({ bricks, mode, piece, picked, locked });
-  live.current = { bricks, mode, piece, picked, locked };
+  const land = fixed ?? NO_LAND;
+  const live = useRef({ bricks, mode, piece, picked, locked, land });
+  live.current = { bricks, mode, piece, picked, locked, land };
+  const walked = useRef(onWalkDone);
+  walked.current = onWalkDone;
 
   const changed = useRef(onChange);
   changed.current = onChange;
@@ -76,36 +81,38 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     watcher.observe(canvas);
 
     scene.setEvents({
-      canDrag: (id) => !live.current.locked && isFree(live.current.bricks, id),
+      canDrag: (id) => !live.current.locked && !isLand(id) && isFree(live.current.bricks, id),
       onDragMove: (id, hit) => {
         const s = live.current;
         const b = s.bricks.find((x) => x.id === id);
         if (!b || !hit) return;
         scene.setGhost(null);
         setPicked(id);
-        setCarried(s.bricks.map((x) => (x.id === id ? { ...b, ...landing(s.bricks, b, hit, id) } : x)));
+        setCarried(s.bricks.map((x) => (x.id === id ? { ...b, ...landing([...s.land, ...s.bricks], b, hit, id) } : x)));
       },
       onDragEnd: (id, hit) => {
         const s = live.current;
         const b = s.bricks.find((x) => x.id === id);
         if (!b || !hit) return setCarried(null);
-        const spot = landing(s.bricks, b, hit, id);
+        const spot = landing([...s.land, ...s.bricks], b, hit, id);
         if (spot.x === b.x && spot.y === b.y && spot.z === b.z) return setCarried(null);
         commit(s.bricks.map((x) => (x.id === id ? { ...b, ...spot } : x)), id);
       },
       onHover: (hit: Pointed | null) => {
         const s = live.current;
         if (s.locked || !hit) return scene.setGhost(null);
-        if (s.mode === 'add') return scene.setGhost(landing(s.bricks, s.piece, hit));
+        if (s.mode === 'add') return scene.setGhost(landing([...s.land, ...s.bricks], s.piece, hit));
         const b = s.bricks.find((x) => x.id === s.picked);
-        scene.setGhost(b && hit.brickId !== b.id ? landing(s.bricks, b, hit, b.id) : null);
+        scene.setGhost(b && hit.brickId !== b.id ? landing([...s.land, ...s.bricks], b, hit, b.id) : null);
       },
-      onTap: (hit: Pointed | null) => {
+      onTap: (tapped: Pointed | null) => {
         const s = live.current;
-        if (s.locked || !hit) return;
+        if (s.locked || !tapped) return;
+        // Land is something to build on, never something to pick up.
+        const hit = isLand(tapped.brickId) ? { ...tapped, brickId: undefined } : tapped;
         if (s.mode === 'add') {
           const id = newId();
-          commit([...s.bricks, { id, ...landing(s.bricks, s.piece, hit) }], id);
+          commit([...s.bricks, { id, ...landing([...s.land, ...s.bricks], s.piece, hit) }], id);
           return;
         }
         // Move mode: tap a brick to pick it up, then tap where it should go.
@@ -122,7 +129,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         }
         const b = s.bricks.find((x) => x.id === s.picked);
         if (!b || hit.brickId === b.id) return;
-        const spot = landing(s.bricks, b, hit, b.id);
+        const spot = landing([...s.land, ...s.bricks], b, hit, b.id);
         commit(s.bricks.map((x) => (x.id === b.id ? { ...b, ...spot } : x)), b.id);
         scene.setGhost(null);
       },
@@ -143,20 +150,39 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     if (locked) sceneRef.current?.setGhost(null);
   }, [locked]);
 
+  useEffect(() => {
+    sceneRef.current?.setTerrain(land);
+  }, [land]);
+  useEffect(() => {
+    sceneRef.current?.setWater(water ?? []);
+  }, [water]);
+  useEffect(() => {
+    sceneRef.current?.setActors(actors ?? []);
+  }, [actors]);
+  const walkKey = walk?.key;
+  useEffect(() => {
+    if (!walk) return;
+    sceneRef.current?.walk(walk.actorId, walk.path, () => walked.current?.());
+    // Only a new key starts a new walk.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walkKey]);
+
   const pickedBrick = bricks.find((b) => b.id === picked);
   const nudge = (along: 'right' | 'away', sign: 1 | -1) => {
     if (!pickedBrick) return;
     const axes = sceneRef.current?.screenAxes() ?? { right: [1, 0], away: [0, -1] };
     const [dx, dy] = axes[along];
-    const next = replaced(bricks, pickedBrick.id, { dx: dx * sign, dy: dy * sign });
-    if (next === bricks) return setNote('stuck');
-    commit(next, pickedBrick.id);
+    const world = [...land, ...bricks];
+    const next = replaced(world, pickedBrick.id, { dx: dx * sign, dy: dy * sign });
+    if (next === world) return setNote('stuck');
+    commit(next.filter((b) => !isLand(b.id)), pickedBrick.id);
   };
   const turnPiece = () => {
     if (pickedBrick) {
-      const next = replaced(bricks, pickedBrick.id, { turn: true });
-      if (next === bricks) return setNote('stuck');
-      commit(next, pickedBrick.id);
+      const world = [...land, ...bricks];
+      const next = replaced(world, pickedBrick.id, { turn: true });
+      if (next === world) return setNote('stuck');
+      commit(next.filter((b) => !isLand(b.id)), pickedBrick.id);
     }
     setPiece(turned(piece));
   };

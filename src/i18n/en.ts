@@ -425,6 +425,20 @@ export const en = {
       built: 'You locked {{count}} layers.',
       again: 'Play again',
     },
+    story: {
+      title: "Torki's journey",
+      body: 'Torki wants to reach his friend. Build him a way!',
+      scenes: { river: 'The river', cliff: 'The cliff', hill: 'The hill across the water' },
+      goals: {
+        river: 'The water is in the way. Build a bridge.',
+        cliff: 'The cliff is too high for one hop. Build steps.',
+        hill: 'A river and a hill. Build a bridge, then a step.',
+      },
+      rule: 'Torki can hop up or down one brick at a time.',
+      together: 'Together again!',
+      next: 'Next place',
+      more: 'More places are coming soon.',
+    },
     weekly: {
       badge: 'Challenge of the week',
       title: 'Camel dash',

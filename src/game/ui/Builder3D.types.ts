@@ -10,4 +10,11 @@ export interface Builder3DProps {
   /** Lock the table, e.g. while a goal is being shown. */
   locked?: boolean;
   height?: number;
+  /** Story scenes: land that cannot be moved, open water, and the characters. */
+  fixed?: Brick[];
+  water?: { x: number; y: number }[];
+  actors?: { id: string; tint: BrickColor; x: number; y: number; layer: number }[];
+  /** Change `key` to send a character along a path; `onWalkDone` fires when it arrives. */
+  walk?: { key: number; actorId: string; path: { x: number; y: number; layer: number }[] } | null;
+  onWalkDone?: () => void;
 }
