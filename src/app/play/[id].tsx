@@ -3,10 +3,10 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { BrickView, Brickling, Button, Chunky, color, IconButton, Screen, space, Txt } from '@/design';
-import { makeRounds, seedOf, starsFor } from '@/game/engine';
+import { makeRounds, starsFor } from '@/game/engine';
 import { getIsland, getLevel, HANDS_CARDS, modelBricks, WEEKLY } from '@/game/levels';
 import { useGame } from '@/game/progress';
-import { BuildGame } from '@/game/ui/BuildGame';
+import { Build3DGame } from '@/game/ui/Build3DGame';
 import { ChoiceGame } from '@/game/ui/ChoiceGame';
 import { clock } from '@/game/ui/format';
 import { Stars } from '@/game/ui/Stars';
@@ -139,12 +139,11 @@ function PlayLevel({ id }: { id: string }) {
   return (
     <Screen header={header}>
       {isBuild ? (
-        <BuildGame
+        <Build3DGame
           key={attempt}
-          model={model}
-          guided={level.tier === 1}
+          goal={model}
+          hints={level.tier < 3}
           flashMs={level.kind === 'flash' ? FLASH_MS[level.tier] : undefined}
-          seed={seedOf(level.id) + attempt}
           onDone={finish}
         />
       ) : (

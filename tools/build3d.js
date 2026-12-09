@@ -1,0 +1,56 @@
+// Builds by hand on the 3D table in headless Chrome: free build, then level 1 placed brick by brick.
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const path = require('path');
+const out = process.env.OUT || path.join(__dirname, 'shots');
+const base = process.env.BASE || 'http://localhost:4173';
+const size = (process.env.SIZE || '1180x820').split('x').map(Number);
+const tag = process.env.TAG || '';
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  const shot = async (name) => { await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, `${tag}3d-${name}.png`) }); };
+  const tap = async (id) => { await page.locator(`[data-testid="${id}"]:visible`).first().click(); };
+  const at = (x, y, layer) => page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x, y, l), [x, y, layer]);
+  const place = async (x, y, layer) => { const p = await at(x, y, layer); await page.mouse.click(p.x, p.y); await page.waitForTimeout(150); };
+
+  await page.goto(base);
+  await page.waitForSelector('[data-testid="map-free"]', { timeout: 20000 });
+  await shot('00-map');
+  await tap('map-free');
+  await page.waitForSelector('[data-testid="b3d-canvas"]');
+  await page.waitForTimeout(800);
+  await shot('01-free-empty');
+  await tap('b3d-size-2x4'); await tap('b3d-color-red');
+  await place(4, 5, 0);
+  await tap('b3d-color-blue'); await tap('b3d-size-2x2');
+  await place(3, 5, 1);          // on top
+  await tap('b3d-color-yellow'); await tap('b3d-size-2x4');
+  await place(6.6, 5, 1);        // overhanging the edge
+  await tap('b3d-turn'); await tap('b3d-color-green');
+  await place(9, 8, 0);
+  await shot('02-free-built');
+  await tap('b3d-nudge-90'); await tap('b3d-nudge-0');
+  await tap('b3d-view-right');
+  await shot('03-free-turned');
+  const p = await at(6, 6, 2); await page.mouse.move(p.x - 200, p.y + 60); await page.mouse.down(); await page.mouse.move(p.x, p.y - 40, { steps: 8 }); await page.mouse.up();
+  await shot('04-free-orbit');
+  await page.goBack();
+
+  // Level 1 by hand: the little tower, on a fresh game.
+  await page.waitForSelector('[data-testid="island-space"]:visible');
+  await tap('island-space'); await tap('level-1');
+  await page.waitForSelector('[data-testid="b3d-canvas"]');
+  await page.waitForTimeout(800);
+  const steps = [['green', '2x4', 5, 5, 0, false], ['red', '2x2', 5, 5, 1, false], ['yellow', '2x2', 5, 5, 2, false], ['blue', '2x2', 5, 5, 3, false], ['white', '1x2', 5, 5, 4, false]];
+  for (const [c, s, x, y, l] of steps) { await tap(`b3d-color-${c}`); await tap(`b3d-size-${s}`); await place(x, y, l); if (l === 2) await shot('05-level-mid'); }
+  await page.waitForTimeout(600);
+  await shot('06-level-end');
+  console.log('right:', await page.locator('[data-testid="b3d-right"]:visible').first().textContent().catch(() => 'n/a'));
+  console.log('won:', await page.locator('[data-testid="win-title"]:visible').count());
+  console.log(errors.length ? errors.join('\n') : 'no console errors');
+  await browser.close();
+})().catch((e) => { console.error(e); process.exit(1); });

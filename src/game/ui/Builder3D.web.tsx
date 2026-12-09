@@ -1,0 +1,268 @@
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import type { Brick } from '@/domain/challenges';
+import { BrickView, brick as brickColors, Button, Chunky, color, IconButton, radius, space, Txt, type BrickColor } from '@/design';
+import { useT } from '@/i18n';
+
+import { isFree, landing, replaced, turned, type Piece } from '../build3d';
+import { BrickScene, type Pointed } from '../three/scene';
+import type { Builder3DProps } from './Builder3D.types';
+
+let nextId = 1;
+const newId = () => `b${Date.now().toString(36)}${nextId++}`;
+
+function Arrow({ turn }: { turn: number }) {
+  return (
+    <Svg width={26} height={26} viewBox="0 0 24 24" style={{ transform: [{ rotate: `${turn}deg` }] }}>
+      <Path d="M12 19V6M6 11l6-6 6 6" stroke={color.ink} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </Svg>
+  );
+}
+
+/** The 3D building table with its controls: choose a piece, turn it, tap where it goes. */
+export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380 }: Builder3DProps) {
+  const { t } = useT();
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sceneRef = useRef<BrickScene | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [bricks, setBricks] = useState<Brick[]>(initial ?? []);
+  const [past, setPast] = useState<Brick[][]>([]);
+  const [mode, setMode] = useState<'add' | 'move'>('add');
+  const [piece, setPiece] = useState<Piece>({ color: colors[0], w: sizes[0][1], d: sizes[0][0] });
+  const [picked, setPicked] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  // The scene's event handlers must always see the latest state.
+  const live = useRef({ bricks, mode, piece, picked, locked });
+  live.current = { bricks, mode, piece, picked, locked };
+
+  const changed = useRef(onChange);
+  changed.current = onChange;
+
+  const commit = useCallback((next: Brick[], pick: string | null) => {
+    setPast((p) => [...p.slice(-30), live.current.bricks]);
+    setBricks(next);
+    setPicked(pick);
+    setNote(null);
+    changed.current?.(next);
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let scene: BrickScene;
+    try {
+      scene = new BrickScene(canvas);
+    } catch {
+      setFailed(true);
+      return;
+    }
+    sceneRef.current = scene;
+    (globalThis as { __torkiScene?: BrickScene }).__torkiScene = scene;
+    const fit = () => scene.resize(canvas.clientWidth, canvas.clientHeight);
+    fit();
+    const watcher = new ResizeObserver(fit);
+    watcher.observe(canvas);
+
+    scene.setEvents({
+      onHover: (hit: Pointed | null) => {
+        const s = live.current;
+        if (s.locked || !hit) return scene.setGhost(null);
+        if (s.mode === 'add') return scene.setGhost(landing(s.bricks, s.piece, hit));
+        const b = s.bricks.find((x) => x.id === s.picked);
+        scene.setGhost(b && hit.brickId !== b.id ? landing(s.bricks, b, hit, b.id) : null);
+      },
+      onTap: (hit: Pointed | null) => {
+        const s = live.current;
+        if (s.locked || !hit) return;
+        if (s.mode === 'add') {
+          const id = newId();
+          commit([...s.bricks, { id, ...landing(s.bricks, s.piece, hit) }], id);
+          return;
+        }
+        // Move mode: tap a brick to pick it up, then tap where it should go.
+        if (hit.brickId && hit.brickId !== s.picked) {
+          if (isFree(s.bricks, hit.brickId)) {
+            setPicked(hit.brickId);
+            setNote(null);
+            return;
+          }
+          if (!s.picked) return setNote('stuck');
+        }
+        const b = s.bricks.find((x) => x.id === s.picked);
+        if (!b || hit.brickId === b.id) return;
+        const spot = landing(s.bricks, b, hit, b.id);
+        commit(s.bricks.map((x) => (x.id === b.id ? { ...b, ...spot } : x)), b.id);
+        scene.setGhost(null);
+      },
+    });
+    return () => {
+      watcher.disconnect();
+      scene.dispose();
+      sceneRef.current = null;
+    };
+  }, [commit]);
+
+  useEffect(() => {
+    sceneRef.current?.setBricks(bricks, picked);
+  }, [bricks, picked]);
+
+  useEffect(() => {
+    if (locked) sceneRef.current?.setGhost(null);
+  }, [locked]);
+
+  const pickedBrick = bricks.find((b) => b.id === picked);
+  const nudge = (along: 'right' | 'away', sign: 1 | -1) => {
+    if (!pickedBrick) return;
+    const axes = sceneRef.current?.screenAxes() ?? { right: [1, 0], away: [0, -1] };
+    const [dx, dy] = axes[along];
+    const next = replaced(bricks, pickedBrick.id, { dx: dx * sign, dy: dy * sign });
+    if (next === bricks) return setNote('stuck');
+    commit(next, pickedBrick.id);
+  };
+  const turnPiece = () => {
+    if (pickedBrick) {
+      const next = replaced(bricks, pickedBrick.id, { turn: true });
+      if (next === bricks) return setNote('stuck');
+      commit(next, pickedBrick.id);
+    }
+    setPiece(turned(piece));
+  };
+  const remove = () => {
+    if (!pickedBrick) return;
+    if (!isFree(bricks, pickedBrick.id)) return setNote('stuck');
+    commit(bricks.filter((b) => b.id !== pickedBrick.id), null);
+  };
+  const undo = () => {
+    const before = past[past.length - 1];
+    if (!before) return;
+    setPast(past.slice(0, -1));
+    setBricks(before);
+    setPicked(null);
+    changed.current?.(before);
+  };
+
+  const sameSize = (s: [number, number]) => Math.min(piece.w, piece.d) === s[0] && Math.max(piece.w, piece.d) === s[1];
+  const hint = note === 'stuck' ? t('game.b3d.stuck') : mode === 'add' ? t('game.b3d.addHint') : pickedBrick ? t('game.b3d.moveHint2') : t('game.b3d.moveHint');
+
+  return (
+    <View style={{ gap: space.md }}>
+      <View style={{ height, borderRadius: radius.lg, backgroundColor: '#E4F1FB', overflow: 'hidden', direction: 'ltr' }}>
+        {failed ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg }}>
+            <Txt center tint={color.inkSoft}>
+              {t('game.b3d.noWebgl')}
+            </Txt>
+          </View>
+        ) : (
+          createElement('canvas', { ref: canvasRef, 'data-testid': 'b3d-canvas', style: { width: '100%', height: '100%', display: 'block', cursor: 'pointer' } })
+        )}
+        <View style={{ position: 'absolute', top: space.sm, left: space.sm, flexDirection: 'row', gap: space.sm }}>
+          <IconButton icon="undo" label={t('game.b3d.viewLeft')} onPress={() => sceneRef.current?.turn(-1)} testID="b3d-view-left" />
+          <View style={{ transform: [{ scaleX: -1 }] }}>
+            <IconButton icon="undo" label={t('game.b3d.viewRight')} onPress={() => sceneRef.current?.turn(1)} testID="b3d-view-right" />
+          </View>
+        </View>
+        {pickedBrick && !locked ? (
+          <View style={{ position: 'absolute', right: space.sm, bottom: space.sm, width: 156, height: 156 }}>
+            {(
+              [
+                ['away', 1, 0, 52, 0],
+                ['right', 1, 90, 104, 52],
+                ['away', -1, 180, 52, 104],
+                ['right', -1, 270, 0, 52],
+              ] as const
+            ).map(([along, sign, turn, left, top]) => (
+              <Pressable
+                key={turn}
+                onPress={() => nudge(along, sign)}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('game.b3d.nudge')} ${turn}`}
+                testID={`b3d-nudge-${turn}`}
+                style={({ pressed }) => ({
+                  position: 'absolute',
+                  left,
+                  top,
+                  width: 52,
+                  height: 52,
+                  borderRadius: 18,
+                  backgroundColor: pressed ? color.quiet : color.white,
+                  borderBottomWidth: pressed ? 0 : 4,
+                  borderColor: color.line,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                })}>
+                <Arrow turn={turn} />
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
+
+      <Txt variant="label" center tint={note ? color.stopDeep : color.inkSoft} testID="b3d-hint">
+        {hint}
+      </Txt>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', opacity: locked ? 0.35 : 1 }}>
+        <Button label={t('game.b3d.add')} icon="plus" tone={mode === 'add' ? 'ink' : 'card'} onPress={() => { setMode('add'); setNote(null); }} testID="b3d-add" />
+        <Button label={t('game.b3d.move')} icon="pin" tone={mode === 'move' ? 'ink' : 'card'} onPress={() => { setMode('move'); setNote(null); }} testID="b3d-move" />
+        <Button label={t('game.b3d.turn')} icon="swap" tone="card" onPress={turnPiece} testID="b3d-turn" />
+        <Button label={t('game.b3d.remove')} icon="trash" tone="card" disabled={!pickedBrick} onPress={remove} testID="b3d-remove" />
+        <Button label={t('common.undo')} icon="undo" tone="card" disabled={past.length === 0} onPress={undo} testID="b3d-undo" />
+      </View>
+
+      {mode === 'add' ? (
+        <View style={{ gap: space.sm, opacity: locked ? 0.35 : 1 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', direction: 'ltr' }}>
+            {colors.map((c: BrickColor) => (
+              <Pressable
+                key={c}
+                onPress={() => setPiece({ ...piece, color: c })}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: piece.color === c }}
+                accessibilityLabel={t(`board.colors.${c}`) as string}
+                testID={`b3d-color-${c}`}
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 26,
+                  backgroundColor: brickColors[c].top,
+                  borderWidth: piece.color === c ? 5 : 2,
+                  borderColor: piece.color === c ? color.ink : brickColors[c].dark,
+                }}
+              />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', direction: 'ltr' }}>
+            {sizes.map((s) => (
+              <Chunky
+                key={s.join('x')}
+                tone={sameSize(s) ? 'ink' : 'card'}
+                onPress={() => setPiece({ ...piece, w: s[1], d: s[0] })}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: sameSize(s) }}
+                accessibilityLabel={`${s[0]}x${s[1]}`}
+                testID={`b3d-size-${s[0]}x${s[1]}`}
+                style={{ width: 92 }}
+                faceStyle={{ padding: 6, alignItems: 'center' }}>
+                <View style={{ width: '100%', height: 48 }}>
+                  <BrickView
+                    items={[{ brick: { id: 's', x: 0, y: 0, z: 0, w: s[1], d: s[0], color: piece.color }, isNew: false }]}
+                    dimOld={false}
+                    height={48}
+                    scaleBox={{ width: 150, height: 90 }}
+                  />
+                </View>
+                <Txt variant="label" tint={sameSize(s) ? color.white : color.inkSoft}>
+                  {s[0]}×{s[1]}
+                </Txt>
+              </Chunky>
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
