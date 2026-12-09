@@ -91,3 +91,16 @@ export const cheer = () =>
   play((c, t) => {
     [523, 659, 784, 1047].forEach((f, i) => tone(c, t + i * 0.09, f, f, 0.22, 0.22, 'triangle'));
   });
+
+/** A helper is on the way: two friendly siren notes. */
+export const siren = () =>
+  play((c, t) => {
+    [660, 880, 660, 880].forEach((f, i) => tone(c, t + i * 0.16, f, f, 0.15, 0.16, 'triangle'));
+  });
+
+/** Water on fire. */
+export const splash = () =>
+  play((c, t) => {
+    noise(c, t, 0.35, 2600, 0.5);
+    tone(c, t + 0.05, 900, 300, 0.3, 0.12);
+  });

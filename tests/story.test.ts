@@ -1,6 +1,7 @@
 import type { Brick } from '@/domain/challenges';
 import { landing } from '@/game/build3d';
-import { findPath, getScene, heightAt, STORY } from '@/game/story';
+import { matchesGoal } from '@/game/build3d';
+import { findPath, getScene, heightAt, helperPath, STORY, truckStart } from '@/game/story';
 
 const put = (scene: (typeof STORY)[number], built: Brick[], w: number, d: number, x: number, y: number): Brick[] => {
   const spot = landing([...scene.land, ...built], { color: 'red', w, d }, { x: x + w / 2, y: y + d / 2 });
@@ -73,5 +74,44 @@ describe('Story scenes', () => {
       expect(Math.abs(path[i].x - path[i - 1].x) + Math.abs(path[i].y - path[i - 1].y)).toBe(1);
       expect(Math.abs(path[i].layer - path[i - 1].layer)).toBeLessThanOrEqual(1);
     }
+  });
+
+  describe('Rescue Town', () => {
+    it('Torki waits while the fire burns, even though the bridge is there', () => {
+      const scene = getScene('fire')!;
+      expect(findPath(scene, [])).toBeNull();
+      expect(findPath(scene, [], true)).not.toBeNull();
+    });
+
+    it('the firefighter cannot jump off the hill, but one step gets her to the fire', () => {
+      const scene = getScene('fire')!;
+      expect(helperPath(scene, [])).toBeNull();
+      const built = put(scene, [], 2, 2, 3, 9);
+      expect(built[0].z).toBe(1);
+      const path = helperPath(scene, built)!;
+      expect(path[0]).toMatchObject({ ...scene.helper!.at, layer: 3 });
+      expect(path[path.length - 1]).toMatchObject({ x: 4, layer: 1 });
+    });
+
+    it('the truck model can be built on the road and then drives to the fire', () => {
+      const scene = getScene('truck')!;
+      const built = scene.truck!.map((b) => ({ ...b, x: b.x + 6, y: b.y + 5 }));
+      expect(matchesGoal(built, scene.truck!)).toBe(true);
+      const turned = scene.truck!.map((b) => ({ ...b, x: 8 - b.y - b.d, y: b.x + 4, w: b.d, d: b.w }));
+      expect(matchesGoal(turned, scene.truck!)).toBe(true);
+      const path = helperPath(scene, [], truckStart(built))!;
+      expect(path[path.length - 1].x).toBe(3);
+    });
+
+    it('the police officer needs a bridge; then the cars stop and Torki can cross between them', () => {
+      const scene = getScene('crossing')!;
+      expect(helperPath(scene, [])).toBeNull();
+      const built = put(scene, [], 2, 4, 9, 1);
+      const way = helperPath(scene, built)!;
+      expect(way[way.length - 1].x).toBe(7);
+      const path = findPath(scene, built, true)!;
+      expect(path).not.toBeNull();
+      for (const car of scene.hazard!.cars!) expect(path.some((n) => n.x === car.x && n.y === car.y)).toBe(false);
+    });
   });
 });

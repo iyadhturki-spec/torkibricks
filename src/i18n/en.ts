@@ -452,12 +452,22 @@ export const en = {
     story: {
       title: "Torki's journey",
       body: 'Torki wants to reach his friend. Build him a way!',
-      scenes: { river: 'The river', cliff: 'The cliff', hill: 'The hill across the water' },
+      scenes: { river: 'The river', cliff: 'The cliff', hill: 'The hill across the water', fire: 'Fire on the bridge', truck: 'The fire truck', crossing: 'The busy road' },
       goals: {
         river: 'The water is in the way. Build a bridge.',
         cliff: 'The cliff is too high for one hop. Build steps.',
         hill: 'A river and a hill. Build a bridge, then a step.',
+        fire: 'Fire on the bridge! The firefighter is up on the hill. Build her a step down.',
+        truck: 'A big fire on the road! The firefighter needs her truck. Build it like the picture.',
+        crossing: 'Too many cars! The police officer can stop them. Build her a bridge.',
       },
+      after: {
+        fire: 'The fire is out. Torki can cross the bridge!',
+        truck: 'The fire is out. The road is free!',
+        crossing: 'The cars have stopped. Torki can cross!',
+      },
+      rescueTitle: 'Rescue Town',
+      rescueBody: 'Torki needs a helper. Build the way for the firefighter and the police officer!',
       rule: 'Torki can hop up or down one brick at a time.',
       together: 'Together again!',
       next: 'Next place',

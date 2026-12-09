@@ -3,10 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import type { Brick } from '@/domain/challenges';
-import { Brickling, Button, Chunky, color, IconButton, Screen, space, Txt } from '@/design';
+import { BrickView, Brickling, Button, Chunky, color, IconButton, Screen, space, Txt } from '@/design';
+import { matchedCount, matchesGoal } from '@/game/build3d';
 import { useGame } from '@/game/progress';
-import { cheer } from '@/game/sound';
-import { findPath, getScene, heightAt, STORY } from '@/game/story';
+import { cheer, siren, splash } from '@/game/sound';
+import { findPath, getScene, heightAt, helperPath, STORY, truckStart } from '@/game/story';
 import { Builder3D } from '@/game/ui/Builder3D';
 import { Stars } from '@/game/ui/Stars';
 import { useT } from '@/i18n';
@@ -16,28 +17,59 @@ export default function Story() {
   return <StoryScene key={String(id)} id={String(id)} />;
 }
 
+type Place = { x: number; y: number; layer: number };
+
 function StoryScene({ id }: { id: string }) {
   const { t } = useT();
   const scene = getScene(id);
   const win = useGame((s) => s.win);
   const [built, setBuilt] = useState<Brick[]>([]);
-  const [walk, setWalk] = useState<{ key: number; actorId: string; path: { x: number; y: number; layer: number }[] } | null>(null);
-  const [arrived, setArrived] = useState<{ x: number; y: number; layer: number } | null>(null);
+  const [walk, setWalk] = useState<{
+    key: number;
+    actorId: string;
+    path: Place[];
+  } | null>(null);
+  const [arrived, setArrived] = useState<Place | null>(null);
+  const [helperAt, setHelperAt] = useState<Place | null>(null);
+  /** The fire is out, or the cars have stopped. Scenes without trouble start cleared. */
+  const [cleared, setCleared] = useState(!scene?.hazard);
+  /** Where the finished truck stands; null until the child has built it. */
+  const [truck, setTruck] = useState<Place | null>(null);
+  const [table, setTable] = useState(0);
   const [done, setDone] = useState(false);
-  const walking = useRef(false);
+  const busy = useRef(false);
 
-  const path = useMemo(() => (scene ? findPath(scene, built) : null), [scene, built]);
-
-  // The moment a way exists, Torki sets off.
+  // The child's bricks match the model: they become the real truck, and the firefighter jumps in.
   useEffect(() => {
-    if (!path || walking.current || done) return;
-    walking.current = true;
-    const go = setTimeout(() => setWalk({ key: Date.now(), actorId: 'torki', path }), 650);
-    return () => {
-      clearTimeout(go);
-      walking.current = false;
-    };
-  }, [path, done]);
+    if (!scene?.truck || truck || !matchesGoal(built, scene.truck)) return;
+    const spot = truckStart(built);
+    const start = helperPath(scene, [], spot) ? spot : scene.helper!.at;
+    cheer();
+    setTruck({ ...start, layer: heightAt(scene.land, start.x, start.y) });
+    setBuilt([]);
+    setTable((n) => n + 1);
+  }, [scene, built, truck]);
+
+  // Who moves next: first the helper (or the truck) to the trouble, then Torki to his friend.
+  const move = useMemo(() => {
+    if (!scene || done) return null;
+    if (!cleared) {
+      const path = scene.truck ? (truck ? helperPath(scene, [], truck) : null) : helperPath(scene, built);
+      return path ? { actorId: scene.truck ? 'truck' : 'helper', path } : null;
+    }
+    const path = findPath(scene, built, true);
+    return path ? { actorId: 'torki', path } : null;
+  }, [scene, built, cleared, truck, done]);
+
+  useEffect(() => {
+    if (!move || busy.current) return;
+    const go = setTimeout(() => {
+      busy.current = true;
+      if (move.actorId !== 'torki') siren();
+      setWalk({ key: Date.now(), ...move });
+    }, 650);
+    return () => clearTimeout(go);
+  }, [move]);
 
   // Automated checks can finish a scene the way a child's last brick would.
   useEffect(() => {
@@ -51,12 +83,53 @@ function StoryScene({ id }: { id: string }) {
   // Characters stand on the land they started on; only walking changes that.
   const actors = useMemo(() => {
     if (!scene) return [];
-    const torki = arrived ?? { ...scene.torki, layer: heightAt(scene.land, scene.torki.x, scene.torki.y) };
-    return [
-      { id: 'torki', tint: 'blue' as const, ...torki },
-      { id: 'friend', tint: 'yellow' as const, ...scene.friend, layer: heightAt(scene.land, scene.friend.x, scene.friend.y) },
+    const on = (s: { x: number; y: number }) => ({
+      ...s,
+      layer: heightAt(scene.land, s.x, s.y),
+    });
+    const list: NonNullable<Parameters<typeof Builder3D>[0]['actors']> = [
+      { id: 'torki', tint: 'blue', ...(arrived ?? on(scene.torki)) },
+      { id: 'friend', tint: 'yellow', ...on(scene.friend) },
     ];
-  }, [scene, arrived]);
+    // Once the truck exists the firefighter is inside it.
+    if (scene.helper && !(scene.truck && truck)) {
+      const fire = scene.helper.kind === 'firefighter';
+      list.push({
+        id: 'helper',
+        tint: fire ? 'orange' : 'white',
+        hat: fire ? 'fire' : 'police',
+        ...(helperAt ?? on(scene.helper.at)),
+      });
+    }
+    if (truck)
+      list.push({
+        id: 'truck',
+        tint: 'red',
+        kind: 'truck',
+        ...(helperAt ?? truck),
+      });
+    if (scene.hazard?.kind === 'fire' && !cleared) scene.hazard.cells.forEach((c, i) => list.push({ id: `fire${i}`, tint: 'orange', kind: 'fire', ...on(c) }));
+    (scene.hazard?.cars ?? []).forEach((c, i) =>
+      list.push({
+        id: `car${i}`,
+        tint: i % 2 ? 'purple' : 'yellow',
+        kind: 'car',
+        sway: cleared ? 0 : 1.6,
+        ...on(c),
+      }),
+    );
+    return list;
+  }, [scene, arrived, helperAt, truck, cleared]);
+
+  // No bricks on characters, on the fire or on the road.
+  const blocked = useMemo(() => {
+    if (!scene) return [];
+    const hazard = (scene.hazard?.cells ?? []).map((c) => ({
+      ...c,
+      layer: heightAt(scene.land, c.x, c.y),
+    }));
+    return [...actors.filter((a) => a.kind !== 'fire' && a.kind !== 'car'), ...hazard];
+  }, [scene, actors]);
 
   if (!scene) {
     return (
@@ -67,14 +140,29 @@ function StoryScene({ id }: { id: string }) {
   }
 
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  const next = STORY[STORY.findIndex((s) => s.id === scene.id) + 1];
+  const sameWorld = STORY.filter((x) => x.world === scene.world);
+  const next = sameWorld[sameWorld.findIndex((x) => x.id === scene.id) + 1];
   const onWalkDone = () => {
     const last = walk?.path[walk.path.length - 1];
+    if (walk?.actorId !== 'torki') {
+      // The helper has arrived: the fire goes out, or the cars stop. Now it is Torki's turn.
+      if (last) setHelperAt(last);
+      if (scene.hazard?.kind === 'fire') splash();
+      setTimeout(() => {
+        setCleared(true);
+        setWalk(null);
+        busy.current = false;
+      }, 500);
+      return;
+    }
     if (last) setArrived(last);
     cheer();
     win(`story-${scene.id}`, 3);
     setTimeout(() => setDone(true), 900);
   };
+  const helperKind = scene.helper?.kind;
+  const stage = !scene.hazard ? 'goals' : cleared ? 'after' : 'goals';
+  const truckRight = scene.truck && !truck ? matchedCount(built, scene.truck) : 0;
 
   return (
     <Screen
@@ -85,10 +173,17 @@ function StoryScene({ id }: { id: string }) {
             {t(`game.story.scenes.${scene.id}`)}
           </Txt>
         </View>
-      }>
+      }
+    >
       {done ? (
         <Chunky tone="go" depth="lg" round="xl" faceStyle={{ padding: space.lg, alignItems: 'center', gap: space.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', direction: 'ltr' }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-end',
+              direction: 'ltr',
+            }}
+          >
             <Brickling tint="blue" size={72} />
             <Brickling tint="yellow" size={72} />
           </View>
@@ -96,7 +191,14 @@ function StoryScene({ id }: { id: string }) {
             {t('game.story.together')}
           </Txt>
           <Stars count={3} size={40} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'center' }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: space.md,
+              justifyContent: 'center',
+            }}
+          >
             {next ? (
               <Button label={t('game.story.next')} iconEnd="next" tone="card" size="lg" onPress={() => router.replace(`/story/${next.id}` as Href)} testID="story-next" />
             ) : (
@@ -108,29 +210,45 @@ function StoryScene({ id }: { id: string }) {
           </View>
         </Chunky>
       ) : (
-        <Chunky tone="card" faceStyle={{ padding: space.md, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Brickling tint="blue" size={48} mood="calm" />
+        <Chunky
+          tone="card"
+          faceStyle={{
+            padding: space.md,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space.md,
+          }}
+        >
+          <Brickling tint={helperKind === 'firefighter' ? 'orange' : 'blue'} size={48} mood="calm" />
           <View style={{ flex: 1 }}>
-            <Txt variant="bodyBold">{t(`game.story.goals.${scene.id}`)}</Txt>
+            <Txt variant="bodyBold" testID="story-goal">
+              {t(`game.story.${stage}.${scene.id}`)}
+            </Txt>
             <Txt variant="small" tint={color.inkSoft}>
-              {t('game.story.rule')}
+              {scene.truck && !truck
+                ? t('game.b3d.right', {
+                    n: truckRight,
+                    total: scene.truck.length,
+                  })
+                : t('game.story.rule')}
             </Txt>
           </View>
+          {scene.truck && !truck ? (
+            <View
+              style={{
+                width: 120,
+                backgroundColor: color.paperDeep,
+                borderRadius: 18,
+                padding: space.xs,
+                direction: 'ltr',
+              }}
+            >
+              <BrickView items={scene.truck.map((brick) => ({ brick, isNew: false }))} dimOld={false} height={96} />
+            </View>
+          ) : null}
         </Chunky>
       )}
-      <Builder3D
-        colors={scene.colors}
-        sizes={scene.sizes}
-        fixed={scene.land}
-        water={scene.water}
-        actors={actors}
-        blocked={actors}
-        walk={walk}
-        onWalkDone={onWalkDone}
-        onChange={setBuilt}
-        locked={Boolean(walk)}
-        height={440}
-      />
+      <Builder3D key={table} colors={scene.colors} sizes={scene.sizes} fixed={scene.land} water={scene.water} actors={actors} blocked={blocked} walk={walk} onWalkDone={onWalkDone} onChange={setBuilt} locked={Boolean(walk)} height={440} />
     </Screen>
   );
 }

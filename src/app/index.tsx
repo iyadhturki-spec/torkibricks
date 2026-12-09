@@ -20,7 +20,13 @@ export default function IslandMap() {
   return (
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', direction: 'ltr' }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            direction: 'ltr',
+          }}
+        >
           <Brickling tint="yellow" size={32} />
           <Brickling tint="blue" size={42} />
           <Brickling tint="red" size={32} mood="calm" />
@@ -36,40 +42,55 @@ export default function IslandMap() {
         <Button label={t('game.language')} icon="globe" tone="card" onPress={() => setLanguage(language === 'ar' ? 'en' : 'ar')} testID="map-language" />
       </View>
 
-      <Chunky tone="sky" depth="lg" round="xl" faceStyle={{ padding: space.lg, gap: space.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Brickling tint="blue" size={64} />
-          <View style={{ flex: 1 }}>
-            <Txt variant="title" tint={color.white}>
-              {t('game.story.title')}
-            </Txt>
-            <Txt tint={color.white}>{t('game.story.body')}</Txt>
+      {(['journey', 'rescue'] as const).map((world) => (
+        <Chunky key={world} tone={world === 'rescue' ? 'stop' : 'sky'} depth="lg" round="xl" faceStyle={{ padding: space.lg, gap: space.md }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space.md,
+            }}
+          >
+            <Brickling tint={world === 'rescue' ? 'orange' : 'blue'} size={64} />
+            <View style={{ flex: 1 }}>
+              <Txt variant="title" tint={color.white}>
+                {t(world === 'rescue' ? 'game.story.rescueTitle' : 'game.story.title')}
+              </Txt>
+              <Txt tint={color.white}>{t(world === 'rescue' ? 'game.story.rescueBody' : 'game.story.body')}</Txt>
+            </View>
+            <Brickling tint="yellow" size={48} mood="calm" />
           </View>
-          <Brickling tint="yellow" size={48} mood="calm" />
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
-          {STORY.map((scene, i) => {
-            const won = stars[`story-${scene.id}`] ?? 0;
-            const open = i === 0 || Boolean(stars[`story-${STORY[i - 1].id}`]);
-            return (
-              <Chunky
-                key={scene.id}
-                tone={open ? 'card' : 'quiet'}
-                depth="lg"
-                onPress={open ? () => router.push(`/story/${scene.id}` as Href) : undefined}
-                testID={`story-${scene.id}`}
-                style={{ flexGrow: 1, flexBasis: 170 }}
-                faceStyle={{ padding: space.md, alignItems: 'center', gap: 2, minHeight: 96, justifyContent: 'center' }}>
-                {open ? <Txt variant="title">{i + 1}</Txt> : <Icon name="lock" size={28} tint={color.inkFaint} />}
-                <Txt variant="label" center tint={open ? color.inkSoft : color.inkFaint}>
-                  {t(`game.story.scenes.${scene.id}`)}
-                </Txt>
-                {won ? <Stars count={won} size={18} /> : null}
-              </Chunky>
-            );
-          })}
-        </View>
-      </Chunky>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+            {STORY.filter((x) => x.world === world).map((scene, i, list) => {
+              const won = stars[`story-${scene.id}`] ?? 0;
+              const open = i === 0 || Boolean(stars[`story-${list[i - 1].id}`]);
+              return (
+                <Chunky
+                  key={scene.id}
+                  tone={open ? 'card' : 'quiet'}
+                  depth="lg"
+                  onPress={open ? () => router.push(`/story/${scene.id}` as Href) : undefined}
+                  testID={`story-${scene.id}`}
+                  style={{ flexGrow: 1, flexBasis: 170 }}
+                  faceStyle={{
+                    padding: space.md,
+                    alignItems: 'center',
+                    gap: 2,
+                    minHeight: 96,
+                    justifyContent: 'center',
+                  }}
+                >
+                  {open ? <Txt variant="title">{i + 1}</Txt> : <Icon name="lock" size={28} tint={color.inkFaint} />}
+                  <Txt variant="label" center tint={open ? color.inkSoft : color.inkFaint}>
+                    {t(`game.story.scenes.${scene.id}`)}
+                  </Txt>
+                  {won ? <Stars count={won} size={18} /> : null}
+                </Chunky>
+              );
+            })}
+          </View>
+        </Chunky>
+      ))}
 
       <Txt variant="display" accessibilityRole="header">
         {t('game.pick')}
@@ -88,10 +109,22 @@ export default function IslandMap() {
               round="xl"
               onPress={island.soon ? undefined : () => router.push(`/island/${island.id}` as Href)}
               testID={`island-${island.id}`}
-              style={{ flexGrow: 1, flexBasis: 260, minHeight: island.soon ? 120 : 250 }}
-              faceStyle={{ padding: space.lg, gap: space.sm }}>
+              style={{
+                flexGrow: 1,
+                flexBasis: 260,
+                minHeight: island.soon ? 120 : 250,
+              }}
+              faceStyle={{ padding: space.lg, gap: space.sm }}
+            >
               {island.soon ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1 }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: space.md,
+                    flex: 1,
+                  }}
+                >
                   <Icon name="lock" size={30} tint={color.inkSoft} />
                   <View style={{ flex: 1 }}>
                     <Txt variant="heading" tint={color.inkSoft}>
@@ -104,9 +137,20 @@ export default function IslandMap() {
                 </View>
               ) : (
                 <>
-                  <View style={{ backgroundColor: tint.tint, borderRadius: 22, padding: space.sm, direction: 'ltr' }}>
+                  <View
+                    style={{
+                      backgroundColor: tint.tint,
+                      borderRadius: 22,
+                      padding: space.sm,
+                      direction: 'ltr',
+                    }}
+                  >
                     <BrickView
-                      items={island.build.map((brick, i) => ({ brick, isNew: false, ghost: i >= done }))}
+                      items={island.build.map((brick, i) => ({
+                        brick,
+                        isNew: false,
+                        ghost: i >= done,
+                      }))}
                       dimOld={false}
                       height={150}
                     />
@@ -139,9 +183,30 @@ export default function IslandMap() {
             onPress={() => router.push(href as Href)}
             testID={testID}
             style={{ flexGrow: 1, flexBasis: 300 }}
-            faceStyle={{ padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-            <View style={{ width: 110, backgroundColor: tone[toneName].tint, borderRadius: 22, padding: space.sm, direction: 'ltr' }}>
-              <BrickView items={modelBricks(picture).map((brick) => ({ brick, isNew: false }))} dimOld={false} height={84} />
+            faceStyle={{
+              padding: space.lg,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space.lg,
+            }}
+          >
+            <View
+              style={{
+                width: 110,
+                backgroundColor: tone[toneName].tint,
+                borderRadius: 22,
+                padding: space.sm,
+                direction: 'ltr',
+              }}
+            >
+              <BrickView
+                items={modelBricks(picture).map((brick) => ({
+                  brick,
+                  isNew: false,
+                }))}
+                dimOld={false}
+                height={84}
+              />
             </View>
             <View style={{ flex: 1 }}>
               <Txt variant="title" tint={color.white}>
@@ -154,9 +219,35 @@ export default function IslandMap() {
         ))}
       </View>
 
-      <Chunky tone="ink" depth="lg" round="xl" faceStyle={{ padding: space.lg, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.lg }}>
-        <View style={{ width: 150, backgroundColor: '#3A3558', borderRadius: 22, padding: space.sm, direction: 'ltr' }}>
-          <BrickView items={modelBricks(WEEKLY.model!).map((brick) => ({ brick, isNew: false }))} dimOld={false} height={110} />
+      <Chunky
+        tone="ink"
+        depth="lg"
+        round="xl"
+        faceStyle={{
+          padding: space.lg,
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: space.lg,
+        }}
+      >
+        <View
+          style={{
+            width: 150,
+            backgroundColor: '#3A3558',
+            borderRadius: 22,
+            padding: space.sm,
+            direction: 'ltr',
+          }}
+        >
+          <BrickView
+            items={modelBricks(WEEKLY.model!).map((brick) => ({
+              brick,
+              isNew: false,
+            }))}
+            dimOld={false}
+            height={110}
+          />
         </View>
         <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
           <Txt variant="label" tint={color.warn}>

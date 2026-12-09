@@ -19,12 +19,19 @@ const STUD_H = 0.2;
 const DROP_MS = 260;
 const HOP_MS = 250;
 
+export type ActorKind = 'brickling' | 'fire' | 'car' | 'truck';
+
 export interface Actor {
   id: string;
   tint: keyof typeof brickColors;
   x: number;
   y: number;
   layer: number;
+  /** Default: a Brickling. */
+  kind?: ActorKind;
+  hat?: 'fire' | 'police';
+  /** Cars: drive back and forth this many studs along the road. */
+  sway?: number;
 }
 
 export interface Pointed {
@@ -78,7 +85,10 @@ function plastic(hex: string, ghost: boolean): THREE.Material {
   }
   return m;
 }
-const haloMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide });
+const haloMaterial = new THREE.MeshBasicMaterial({
+  color: 0xffffff,
+  side: THREE.BackSide,
+});
 
 function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked'): THREE.Group {
   const c = brickColors[shape.color];
@@ -124,7 +134,11 @@ function groundShadow(): THREE.Mesh {
   g.fillRect(0, 0, size, size);
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(PLATE * 2.1, PLATE * 2.1),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }),
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(canvas),
+      transparent: true,
+      depthWrite: false,
+    }),
   );
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = -0.62;
@@ -132,7 +146,7 @@ function groundShadow(): THREE.Mesh {
 }
 
 /** A Brickling in 3D: a small brick with a face, the story's characters. */
-function makeActor(tint: keyof typeof brickColors): THREE.Group {
+function makeBrickling(tint: keyof typeof brickColors, hat?: Actor['hat']): THREE.Group {
   const c = brickColors[tint];
   const group = new THREE.Group();
   const body = plastic(c.top, false);
@@ -161,11 +175,137 @@ function makeActor(tint: keyof typeof brickColors): THREE.Group {
   smile.position.set(0, 0.33, 0.335);
   smile.rotation.z = Math.PI;
   group.add(smile);
+  if (hat === 'fire') {
+    // A round red helmet with a brim and a yellow badge.
+    const red = plastic(brickColors.red.top, false);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.47, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), red);
+    dome.position.y = 0.78;
+    dome.scale.y = 0.72;
+    dome.castShadow = true;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.07, 28), red);
+    brim.position.y = 0.8;
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 6), new THREE.MeshBasicMaterial({ color: brickColors.yellow.top }));
+    badge.rotation.x = Math.PI / 2;
+    badge.position.set(0, 0.96, 0.4);
+    group.add(dome, brim, badge);
+  } else if (hat === 'police') {
+    // A flat navy cap with a peak and a gold badge.
+    const navy = plastic('#2B3A8C', false);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.44, 0.24, 28), navy);
+    cap.position.y = 0.92;
+    cap.castShadow = true;
+    const peak = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 24, 1, false, -Math.PI / 2, Math.PI), plastic('#1B2456', false));
+    peak.rotation.y = Math.PI / 2;
+    peak.position.set(0, 0.82, 0.3);
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 5), new THREE.MeshBasicMaterial({ color: brickColors.yellow.top }));
+    badge.rotation.x = Math.PI / 2;
+    badge.position.set(0, 0.93, 0.47);
+    group.add(cap, peak, badge);
+  }
   group.scale.setScalar(1.45);
   return group;
 }
 
-const waterMaterial = new THREE.MeshPhysicalMaterial({ color: 0x4fb4f0, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.88 });
+/** A friendly flame: three soft cones. */
+function makeFire(): THREE.Group {
+  const group = new THREE.Group();
+  const cone = (r: number, h: number, colour: string, x = 0, z = 0) => {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 14), new THREE.MeshBasicMaterial({ color: colour }));
+    m.position.set(x, h / 2, z);
+    group.add(m);
+  };
+  cone(0.42, 1.15, '#F0603A');
+  cone(0.3, 0.8, '#F8A13A', 0.06, 0.1);
+  cone(0.17, 0.5, '#FFE066', 0.04, 0.2);
+  cone(0.2, 0.6, '#F0603A', -0.3, -0.05);
+  cone(0.2, 0.55, '#F8A13A', 0.32, -0.1);
+  return group;
+}
+
+function wheels(group: THREE.Group, spots: [number, number][], r = 0.2) {
+  const tyre = plastic('#2A2540', false);
+  for (const [x, z] of spots) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.16, 18), tyre);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(x, r, z);
+    w.castShadow = true;
+    group.add(w);
+  }
+}
+
+/** A small round car, nose towards +z. */
+function makeCar(tint: keyof typeof brickColors): THREE.Group {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(new RoundedBoxGeometry(0.82, 0.42, 1.5, 4, 0.16), plastic(brickColors[tint].top, false));
+  body.position.y = 0.42;
+  body.castShadow = true;
+  const cabin = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.36, 0.72, 4, 0.14), plastic('#DDF1FF', false));
+  cabin.position.set(0, 0.76, -0.08);
+  cabin.castShadow = true;
+  group.add(body, cabin);
+  for (const sx of [-0.24, 0.24]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), new THREE.MeshBasicMaterial({ color: '#FFF3B0' }));
+    lamp.position.set(sx, 0.46, 0.75);
+    group.add(lamp);
+  }
+  wheels(group, [
+    [-0.42, 0.46],
+    [0.42, 0.46],
+    [-0.42, -0.46],
+    [0.42, -0.46],
+  ]);
+  return group;
+}
+
+/** The fire truck the child's bricks turn into: red, white cab, blue light, yellow ladder. Nose towards +z. */
+function makeTruck(): THREE.Group {
+  const group = new THREE.Group();
+  const red = plastic(brickColors.red.top, false);
+  const base = new THREE.Mesh(new RoundedBoxGeometry(1.0, 0.5, 2.3, 4, 0.14), red);
+  base.position.y = 0.5;
+  base.castShadow = true;
+  const back = new THREE.Mesh(new RoundedBoxGeometry(0.96, 0.5, 1.15, 4, 0.14), red);
+  back.position.set(0, 0.98, -0.55);
+  back.castShadow = true;
+  const cab = new THREE.Mesh(new RoundedBoxGeometry(0.96, 0.56, 0.95, 4, 0.16), plastic(brickColors.white.top, false));
+  cab.position.set(0, 1.0, 0.62);
+  cab.castShadow = true;
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.28), new THREE.MeshBasicMaterial({ color: '#8FD0F5' }));
+  glass.position.set(0, 1.05, 1.1);
+  const light = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.16, 0.2, 3, 0.07), new THREE.MeshBasicMaterial({ color: brickColors.blue.top }));
+  light.position.set(0, 1.36, 0.62);
+  const ladder = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.1, 1.5, 2, 0.04), plastic(brickColors.yellow.top, false));
+  ladder.position.set(0, 1.3, -0.5);
+  ladder.rotation.x = 0.08;
+  group.add(base, back, cab, glass, light, ladder);
+  wheels(
+    group,
+    [
+      [-0.5, 0.72],
+      [0.5, 0.72],
+      [-0.5, -0.72],
+      [0.5, -0.72],
+    ],
+    0.26,
+  );
+  group.scale.setScalar(1.15);
+  return group;
+}
+
+function makeActor(a: Actor): THREE.Group {
+  const kind = a.kind ?? 'brickling';
+  const group = kind === 'fire' ? makeFire() : kind === 'car' ? makeCar(a.tint) : kind === 'truck' ? makeTruck() : makeBrickling(a.tint, a.hat);
+  group.userData.kind = kind;
+  return group;
+}
+
+const waterMaterial = new THREE.MeshPhysicalMaterial({
+  color: 0x4fb4f0,
+  roughness: 0.08,
+  clearcoat: 1,
+  transparent: true,
+  opacity: 0.88,
+});
 const waterGeo = new THREE.BoxGeometry(1.001, 0.34, 1.001);
 
 export class BrickScene {
@@ -176,7 +316,14 @@ export class BrickScene {
   private terrain = new THREE.Group();
   private water = new THREE.Group();
   private actors = new THREE.Group();
-  private walks = new Map<string, { path: { x: number; y: number; layer: number }[]; began: number; done: () => void }>();
+  private walks = new Map<
+    string,
+    {
+      path: { x: number; y: number; layer: number }[];
+      began: number;
+      done: () => void;
+    }
+  >();
   private landTop = 0;
   private ghost = new THREE.Group();
   private plate: THREE.Mesh;
@@ -197,7 +344,12 @@ export class BrickScene {
   private cleanup: (() => void)[] = [];
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+    });
     this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -306,10 +458,12 @@ export class BrickScene {
     for (const a of list) {
       let mesh = this.actors.children.find((c) => c.userData.actorId === a.id);
       if (!mesh) {
-        mesh = makeActor(a.tint);
+        mesh = makeActor(a);
         mesh.userData.actorId = a.id;
         this.actors.add(mesh);
       }
+      mesh.userData.sway = a.sway ?? 0;
+      mesh.userData.home = this.actorPlace(a);
       if (!this.walks.has(a.id)) mesh.position.copy(this.actorPlace(a));
     }
     for (const c of [...this.actors.children]) {
@@ -363,7 +517,10 @@ export class BrickScene {
     this.placeCamera();
     const v = new THREE.Vector3(x - PLATE / 2, layer * LAYER, y - PLATE / 2).project(this.camera);
     const r = this.canvas.getBoundingClientRect();
-    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+    return {
+      x: r.left + ((v.x + 1) / 2) * r.width,
+      y: r.top + ((1 - v.y) / 2) * r.height,
+    };
   }
 
   dispose() {
@@ -411,7 +568,10 @@ export class BrickScene {
           const a = this.actorPlace(w.path[i]);
           const b = this.actorPlace(w.path[i + 1]);
           mesh.position.lerpVectors(a, b, f);
-          mesh.position.y += Math.sin(f * Math.PI) * 0.55;
+          if (mesh.userData.kind === 'truck') {
+            // Wheels stay on the road, nose points where it drives.
+            if (a.x !== b.x || a.z !== b.z) mesh.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+          } else mesh.position.y += Math.sin(f * Math.PI) * 0.55;
         }
         if (t >= w.path.length - 1) {
           this.walks.delete(id);
@@ -420,11 +580,33 @@ export class BrickScene {
       }
       this.dirty = true;
     }
+    // Fire flickers and cars drive up and down their road.
+    const clock = performance.now() / 1000;
+    for (const actor of this.actors.children) {
+      const kind = actor.userData.kind as ActorKind;
+      if (kind === 'fire') {
+        const seed = actor.id * 1.7;
+        actor.scale.set(1 + Math.sin(clock * 9 + seed) * 0.08, 1 + Math.sin(clock * 7 + seed) * 0.16, 1 + Math.cos(clock * 8 + seed) * 0.08);
+        this.dirty = true;
+      } else if (kind === 'car') {
+        const home = actor.userData.home as THREE.Vector3;
+        const sway = actor.userData.sway as number;
+        const target = home.z + (sway ? Math.sin(clock * 1.6 + actor.id) * sway : 0);
+        if (Math.abs(actor.position.z - target) > 0.002) {
+          // Ease towards the target, so a stopped car rolls gently back to its place.
+          actor.position.z += (target - actor.position.z) * (sway ? 1 : 0.12);
+          this.dirty = true;
+        }
+      }
+    }
     if (!this.dirty) return;
     this.dirty = false;
     this.placeCamera();
-    // Characters always look at the child.
-    for (const actor of this.actors.children) actor.rotation.y = this.angle;
+    // Characters always look at the child; vehicles keep to their road.
+    for (const actor of this.actors.children) {
+      const kind = actor.userData.kind as ActorKind;
+      if (kind === 'brickling' || kind === 'fire') actor.rotation.y = this.angle;
+    }
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -443,7 +625,11 @@ export class BrickScene {
     // On the side of a brick, step just outside it so the new piece lands beside it.
     const normal = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld);
     if (normal && Math.abs(normal.y) < 0.5) p.addScaledVector(normal, 0.5);
-    return { x: p.x + PLATE / 2, y: p.z + PLATE / 2, brickId: owner?.userData.brickId as string | undefined };
+    return {
+      x: p.x + PLATE / 2,
+      y: p.z + PLATE / 2,
+      brickId: owner?.userData.brickId as string | undefined,
+    };
   }
 
   private listen() {
