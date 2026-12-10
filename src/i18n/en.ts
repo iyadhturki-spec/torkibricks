@@ -353,6 +353,7 @@ export const en = {
   },
   game: {
     tagline: 'Build, think, play.',
+    welcome: { title: 'Hi, I am Torki!', body: 'Let us build with bricks. Tap the green button and copy my first model.', start: 'Start building' },
     pick: 'Pick an island',
     islands: { space: 'Space Island', ocean: 'Ocean Island', desert: 'Desert Island', jungle: 'Jungle Island', city: 'City Island', snow: 'Snow Island' },
     builds: { space: 'the big rocket', ocean: 'the yellow submarine', desert: 'the pyramid and its palm tree', jungle: 'the tree house', city: 'the tall tower', snow: 'the igloo and the penguin' },

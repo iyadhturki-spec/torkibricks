@@ -5,6 +5,7 @@ import { useWindowDimensions, View } from 'react-native';
 import { BrickView, Brickling, Button, Chunky, color, Icon, Screen, space, tone, Txt } from '@/design';
 import { ISLANDS, modelBricks, WEEKLY } from '@/game/levels';
 import { doneOnIsland, stickers, useGame } from '@/game/progress';
+import { speak } from '@/game/speak';
 import { STORY, WORLDS } from '@/game/story';
 
 const WORLD_LOOK = {
@@ -28,6 +29,8 @@ export default function IslandMap() {
   const streak = useGame((s) => s.streak);
   const roomy = useWindowDimensions().width >= 480;
   const book = stickers(stars);
+  // A child who has not won anything yet gets a hello from Turki and one big button to begin.
+  const isNew = useGame((s) => s.ready) && Object.keys(stars).length === 0;
 
   return (
     <Screen>
@@ -53,6 +56,22 @@ export default function IslandMap() {
         </View>
         <Button label={t('game.language')} icon="globe" tone="card" onPress={() => setLanguage(language === 'ar' ? 'en' : 'ar')} testID="map-language" />
       </View>
+
+      {isNew ? (
+        <Chunky tone="card" depth="lg" round="xl" testID="welcome" faceStyle={{ padding: space.lg, gap: space.md, alignItems: 'center' }}>
+          <Torki size={roomy ? 170 : 140} pose="wave" />
+          <Txt variant="title" center>
+            {t('game.welcome.title')}
+          </Txt>
+          <Txt center tint={color.inkSoft}>
+            {t('game.welcome.body')}
+          </Txt>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md }}>
+            <Button label={t('game.hear')} icon="chat" tone="card" onPress={() => speak(`${t('game.welcome.title')} ${t('game.welcome.body')}`, language)} testID="welcome-hear" />
+            <Button label={t('game.welcome.start')} iconEnd="play" tone="go" size="lg" onPress={() => router.push('/play/space-1' as Href)} testID="welcome-start" />
+          </View>
+        </Chunky>
+      ) : null}
 
       {WORLDS.map((world) => (
         <Chunky key={world} tone={WORLD_LOOK[world].tone} depth="lg" round="xl" faceStyle={{ padding: space.lg, gap: space.md }}>
