@@ -7,6 +7,7 @@ import { CHALLENGES } from '@/domain/challenges';
 import { ISLANDS, LEVELS } from './levels';
 import { MISSIONS } from './missions';
 import { PICTURES, type PictureTier } from './pictures';
+import { QUESTS } from './quests';
 import { setMusic, setMuted } from './sound';
 import { STORY, WORLDS, type StoryWorld } from './story';
 import { SKILL_OF, SKILLS, type Skill } from './types';
@@ -113,6 +114,7 @@ export const SKILL_ITEMS: { id: string; skill: Skill }[] = [
   ...LEVELS.map((l) => ({ id: l.id, skill: SKILL_OF[l.kind] })),
   ...STORY.map((s) => ({ id: `story-${s.id}`, skill: 'sequence' as Skill })),
   ...MISSIONS.map((m) => ({ id: `mission-${m.id}`, skill: (m.auto ? 'spatial' : 'sequence') as Skill })),
+  ...QUESTS.map((q) => ({ id: `quest-${q.id}`, skill: 'spatial' as Skill })),
   ...PICTURES.map((p) => ({ id: `pic-${p.id}`, skill: 'motor' as Skill })),
   ...CHALLENGES.map((c) => ({ id: `real-${c.id}`, skill: 'motor' as Skill })),
 ];

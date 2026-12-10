@@ -16,7 +16,7 @@ const base = process.env.BASE || 'http://localhost:4173';
   const bricks = () => page.evaluate(() => JSON.parse(localStorage.getItem('torkibricks:free.v1') || '[]').map((b) => `${b.w}x${b.d}@${b.x},${b.y},z${b.z}`));
   await page.goto(base);
   await page.waitForSelector('[data-testid="map-free"]', { timeout: 20000 });
-  await tap('map-free');
+  await tap('map-free'); await tap('world-meadow');
   await page.waitForSelector('[data-testid="b3d-canvas"]'); await page.waitForTimeout(1500);
   await tap('b3d-size-2x2'); await at(3.5, 3.5); await at(8.5, 3.5);
   await tap('b3d-size-2x6'); await at(6.5, 3.5);

@@ -9,7 +9,7 @@ import type { BrickColor } from '@/design/tokens';
 import { PLATE } from './build3d';
 import { floorOf, heightAt, type Node, type Spot, type StoryWorld } from './story';
 
-export type FriendHat = 'duck' | 'monkey' | 'penguin' | 'cat' | 'rabbit' | 'torki';
+export type FriendHat = 'duck' | 'monkey' | 'penguin' | 'cat' | 'rabbit' | 'torki' | 'gorilla';
 export interface Look {
   tint: BrickColor;
   hat: FriendHat;
@@ -241,11 +241,11 @@ export function begin(m: Mission, before?: Run): Run {
 
 export const chaserAt = (m: Mission, run: Run, n: number): Node => on(m, m.chasers![n].track[run.chasers[n].i]);
 
-const key = (n: Node) => `${n.x},${n.y},${n.layer}`;
+export const key = (n: Node) => `${n.x},${n.y},${n.layer}`;
 const far = (a: Spot, b: Spot) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 /** Every place a friend can get to from here, with how he got there. He hops one cell and climbs or drops one layer at a time. */
-function reach(floor: (x: number, y: number, layer: number) => boolean, from: Node) {
+export function reach(floor: (x: number, y: number, layer: number) => boolean, from: Node) {
   const came = new Map<string, { node: Node; from: Node | null; steps: number }>([[key(from), { node: from, from: null, steps: 0 }]]);
   const queue = [from];
   while (queue.length > 0) {

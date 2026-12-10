@@ -236,7 +236,7 @@ export default function IslandMap() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.lg }}>
         {(
           [
-            ['go', '/free', 'map-free', 'game.b3d.free', 'game.b3d.freeBody', 'house'],
+            ['go', '/world', 'map-free', 'game.world.title', 'game.world.card', 'house'],
             ['stop', '/pictures', 'map-rain', 'game.rain.title', 'game.rain.body', 'stairs'],
           ] as const
         ).map(([toneName, href, testID, title, body, picture]) => (

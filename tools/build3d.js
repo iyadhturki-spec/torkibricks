@@ -20,7 +20,7 @@ const tag = process.env.TAG || '';
   await page.goto(base);
   await page.waitForSelector('[data-testid="map-free"]', { timeout: 20000 });
   await shot('00-map');
-  await tap('map-free');
+  await tap('map-free'); await tap('world-meadow');
   await page.waitForSelector('[data-testid="b3d-canvas"]');
   await page.waitForTimeout(800);
   await shot('01-free-empty');

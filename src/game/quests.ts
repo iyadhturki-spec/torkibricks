@@ -1,0 +1,269 @@
+/**
+ * Builder's quests and the child's own worlds. A quest names a form to build (a tower, a pyramid,
+ * a bridge boats can pass under, a pen the kitten cannot leave) and `measure` looks at the bricks
+ * and says how far the build has come. There is no single right answer: any build that has the form wins.
+ */
+import type { Brick } from '@/domain/challenges';
+import type { BrickColor } from '@/design/tokens';
+
+import { PLATE } from './build3d';
+import { key, reach, type Look } from './missions';
+import { floorOf, heightAt, type Node, type Spot, type StoryWorld } from './story';
+
+export const ALL_COLORS: BrickColor[] = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'white', 'black', 'brown'];
+export const ALL_SIZES: [number, number][] = [
+  [1, 1],
+  [1, 2],
+  [1, 3],
+  [1, 4],
+  [2, 2],
+  [2, 3],
+  [2, 4],
+  [2, 6],
+];
+
+const block = (id: string, x: number, y: number, z: number, w: number, d: number, color: BrickColor): Brick => ({ id: `land:${id}`, x, y, z, w, d, color });
+const area = (x0: number, x1: number, y0: number, y1: number): Spot[] => {
+  const out: Spot[] = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push({ x, y });
+  return out;
+};
+
+export interface Progress {
+  now: number;
+  goal: number;
+  done: boolean;
+}
+
+export interface Quest {
+  id: string;
+  scenery: StoryWorld;
+  land: Brick[];
+  water: Spot[];
+  /** Water too deep to stand a brick in: whatever crosses it must be up in the air. */
+  deep?: Spot[];
+  /** Someone who is part of the puzzle. */
+  guest?: { look: Look; at: Spot };
+  /** A flag to reach. */
+  flag?: Spot;
+  /** The friend who moves into the child's worlds when the quest is done. */
+  friend: Look;
+  measure: (built: Brick[]) => Progress;
+}
+
+/** Every cell a brick fills, as "x,y,z" with its colour. */
+function filled(bricks: Brick[]): Map<string, BrickColor> {
+  const out = new Map<string, BrickColor>();
+  for (const b of bricks) for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.d; y++) out.set(`${x},${y},${b.z}`, b.color);
+  return out;
+}
+const upTo = (now: number, goal: number): Progress => ({ now: Math.min(now, goal), goal, done: now >= goal });
+const yesNo = (done: boolean): Progress => ({ now: done ? 1 : 0, goal: 1, done });
+
+/** How many layers are filled without a gap, from the ground up, in one cell. */
+function column(cells: Map<string, BrickColor>, x: number, y: number): BrickColor[] {
+  const out: BrickColor[] = [];
+  for (let z = 0; cells.has(`${x},${y},${z}`); z++) out.push(cells.get(`${x},${y},${z}`)!);
+  return out;
+}
+
+export const towerHeight = (built: Brick[]) => built.reduce((h, b) => Math.max(h, b.z + 1), 0);
+
+/** The most colours in one column: a rainbow tower has a new colour on every layer. */
+export function rainbow(built: Brick[]): number {
+  const cells = filled(built);
+  let best = 0;
+  for (let x = 0; x < PLATE; x++) for (let y = 0; y < PLATE; y++) best = Math.max(best, new Set(column(cells, x, y)).size);
+  return best;
+}
+
+/** The longest straight run of cells that are all at least `high` layers tall. */
+export function wallLength(built: Brick[], high: number): number {
+  const cells = filled(built);
+  const tall = (x: number, y: number) => column(cells, x, y).length >= high;
+  let best = 0;
+  for (let a = 0; a < PLATE; a++) {
+    let alongX = 0;
+    let alongY = 0;
+    for (let b = 0; b < PLATE; b++) {
+      alongX = tall(b, a) ? alongX + 1 : 0;
+      alongY = tall(a, b) ? alongY + 1 : 0;
+      best = Math.max(best, alongX, alongY);
+    }
+  }
+  return best;
+}
+
+/** Layers of a pyramid: each one rests fully on the one below and is smaller than it. The ground layer needs at least 16 studs. */
+export function pyramidLayers(built: Brick[]): number {
+  const cells = [...filled(built).keys()].map((k) => k.split(',').map(Number));
+  const layer = (z: number) => cells.filter((c) => c[2] === z);
+  let below = layer(0);
+  if (below.length < 16) return 0;
+  let n = 1;
+  for (let z = 1; ; z++) {
+    const here = layer(z);
+    if (here.length === 0 || here.length >= below.length || !here.every((c) => below.some((b) => b[0] === c[0] && b[1] === c[1]))) break;
+    below = here;
+    n++;
+  }
+  return n;
+}
+
+/** Studs that have a twin of the same colour on the other side of the middle line, and all studs. */
+export function mirrored(built: Brick[]): { matched: number; total: number } {
+  const cells = filled(built);
+  let matched = 0;
+  for (const [k, colour] of cells) {
+    const [x, y, z] = k.split(',').map(Number);
+    if (cells.get(`${PLATE - 1 - x},${y},${z}`) === colour) matched++;
+  }
+  return { matched, total: cells.size };
+}
+
+const stand = (land: Brick[], s: Spot): Node => ({ ...s, layer: heightAt(land, s.x, s.y) });
+const atEdge = (n: Node) => n.x === 0 || n.y === 0 || n.x === PLATE - 1 || n.y === PLATE - 1;
+
+const PLAIN = { land: [] as Brick[], water: [] as Spot[] };
+const TORKI: Look = { tint: 'blue', hat: 'torki' };
+const MID: Spot = { x: 6, y: 6 };
+
+const CANAL = { land: [block('k1', 0, 0, 0, 4, 12, 'green'), block('k2', 8, 0, 0, 4, 12, 'green')], water: area(4, 7, 0, 11) };
+const TOWER_LAND = [0, 1, 2, 3, 4].map((z) => block(`s${z}`, 0, 4, z, 3, 4, z === 4 ? 'green' : 'brown'));
+
+export const QUESTS: Quest[] = [
+  { id: 'tower', scenery: 'journey', ...PLAIN, friend: { tint: 'yellow', hat: 'duck' }, measure: (b) => upTo(towerHeight(b), 6) },
+  { id: 'rainbow', scenery: 'journey', ...PLAIN, friend: { tint: 'orange', hat: 'cat' }, measure: (b) => upTo(rainbow(b), 6) },
+  { id: 'wall', scenery: 'rescue', ...PLAIN, friend: { tint: 'white', hat: 'rabbit' }, measure: (b) => upTo(wallLength(b, 3), 8) },
+  { id: 'pyramid', scenery: 'journey', ...PLAIN, friend: { tint: 'brown', hat: 'monkey' }, measure: (b) => upTo(pyramidLayers(b), 4) },
+  {
+    // A stair with real steps: the flag stands five bricks up.
+    id: 'stairs',
+    scenery: 'jungle',
+    land: TOWER_LAND,
+    water: [],
+    guest: { look: TORKI, at: { x: 9, y: 6 } },
+    flag: { x: 1, y: 6 },
+    friend: { tint: 'black', hat: 'penguin' },
+    measure: (b) => {
+      const scene = { land: TOWER_LAND, water: [] };
+      const came = reach(floorOf(scene, b, []), stand(TOWER_LAND, { x: 9, y: 6 }));
+      const top = Math.max(...[...came.values()].map((c) => c.node.layer));
+      return { ...upTo(top, 5), done: came.has(key(stand(TOWER_LAND, { x: 1, y: 6 }))) };
+    },
+  },
+  {
+    // A roof over Torki's head, and he must still be able to walk out.
+    id: 'roof',
+    scenery: 'rescue',
+    ...PLAIN,
+    guest: { look: TORKI, at: MID },
+    friend: { tint: 'black', hat: 'gorilla' },
+    measure: (b) => {
+      const covered = b.some((k) => k.z >= 2 && MID.x >= k.x && MID.x < k.x + k.w && MID.y >= k.y && MID.y < k.y + k.d);
+      const out = [...reach(floorOf(PLAIN, b, []), { ...MID, layer: 0 }).values()].some((c) => atEdge(c.node));
+      return yesNo(covered && out);
+    },
+  },
+  {
+    // A pen: the kitten hops over one brick, so the fence must be two high all the way round, with room to play inside.
+    id: 'pen',
+    scenery: 'journey',
+    ...PLAIN,
+    guest: { look: { tint: 'orange', hat: 'cat' }, at: MID },
+    friend: { tint: 'purple', hat: 'rabbit' },
+    measure: (b) => {
+      const came = [...reach(floorOf(PLAIN, b, []), { ...MID, layer: 0 }).values()];
+      const inside = came.filter((c) => c.node.layer === 0).length;
+      return { now: Math.min(inside, 9), goal: 9, done: inside >= 9 && !came.some((c) => atEdge(c.node)) };
+    },
+  },
+  {
+    // The canal is deep and boats must pass: the bridge has to go over it, high up, with steps at both ends.
+    id: 'bridge',
+    scenery: 'pond',
+    ...CANAL,
+    deep: CANAL.water,
+    guest: { look: TORKI, at: { x: 10, y: 6 } },
+    flag: { x: 1, y: 6 },
+    friend: { tint: 'white', hat: 'duck' },
+    measure: (b) => yesNo(reach(floorOf(CANAL, b, []), stand(CANAL.land, { x: 10, y: 6 })).has(key(stand(CANAL.land, { x: 1, y: 6 })))),
+  },
+  {
+    // Two halves that match like a butterfly: same shape, same colours on both sides of the middle.
+    id: 'mirror',
+    scenery: 'jungle',
+    ...PLAIN,
+    friend: { tint: 'yellow', hat: 'monkey' },
+    measure: (b) => {
+      const { matched, total } = mirrored(b);
+      const goal = Math.max(24, total);
+      return { now: matched, goal, done: total >= 24 && matched === total };
+    },
+  },
+  {
+    // The big one: thirty bricks, five layers high, four colours.
+    id: 'castle',
+    scenery: 'ice',
+    ...PLAIN,
+    friend: { tint: 'blue', hat: 'penguin' },
+    measure: (b) => {
+      const ok = towerHeight(b) >= 5 && new Set(b.map((k) => k.color)).size >= 4;
+      return { now: Math.min(b.length, 30), goal: 30, done: b.length >= 30 && ok };
+    },
+  },
+];
+
+export const getQuest = (id: string) => QUESTS.find((q) => q.id === id);
+
+/** The child's own worlds: four lands to build on, each kept as it was left. */
+export interface WorldLand {
+  id: 'meadow' | 'lake' | 'hills' | 'snow';
+  scenery: StoryWorld;
+  land: Brick[];
+  water: Spot[];
+}
+export const LANDS: WorldLand[] = [
+  { id: 'meadow', scenery: 'journey', land: [], water: [] },
+  { id: 'lake', scenery: 'pond', land: [block('l1', 0, 0, 0, 12, 3, 'green'), block('l2', 0, 9, 0, 12, 3, 'green'), block('l3', 0, 3, 0, 3, 6, 'green'), block('l4', 9, 3, 0, 3, 6, 'green')], water: area(3, 8, 3, 8) },
+  { id: 'hills', scenery: 'jungle', land: [block('h1', 0, 0, 0, 5, 12, 'green'), block('h2', 0, 0, 1, 3, 12, 'brown'), block('h3', 0, 0, 2, 2, 7, 'green'), block('h4', 8, 0, 0, 4, 12, 'green')], water: area(5, 7, 0, 11) },
+  { id: 'snow', scenery: 'ice', land: [block('n1', 0, 0, 0, 12, 12, 'white'), block('n2', 0, 0, 1, 3, 3, 'blue'), block('n3', 0, 0, 2, 2, 2, 'white')], water: [] },
+];
+export const getLand = (id: string) => LANDS.find((l) => l.id === id);
+
+/** The friends who live in the child's worlds: Torki, and one more for every quest that is done. */
+export const worldFriends = (stars: Record<string, number>): Look[] => [TORKI, ...QUESTS.filter((q) => stars[`quest-${q.id}`]).map((q) => q.friend)];
+
+/** Where the friends stand when a world opens: spread over the near side, on top of whatever is there. */
+export function friendStarts(land: WorldLand, built: Brick[], count: number): Node[] {
+  const all = [...land.land, ...built];
+  const wet = new Set(land.water.map((s) => `${s.x},${s.y}`));
+  const out: Node[] = [];
+  for (let i = 0; out.length < count && i < PLATE * PLATE; i++) {
+    const x = PLATE - 1 - ((i * 5) % PLATE);
+    const y = (i * 7 + 3 + Math.floor(i / PLATE)) % PLATE;
+    const layer = heightAt(all, x, y);
+    if ((layer > 0 || !wet.has(`${x},${y}`)) && !out.some((o) => o.x === x && o.y === y)) out.push({ x, y, layer });
+  }
+  return out;
+}
+
+/** One friend takes one hop to a place next to him, or stays. `pick` is a number from 0 up to 1. */
+export function wander(land: WorldLand, built: Brick[], at: Node, taken: Spot[], pick: number): Node {
+  const floor = floorOf(land, built, taken);
+  const options: Node[] = [];
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    for (const dl of [0, 1, -1]) {
+      const next = { x: at.x + dx, y: at.y + dy, layer: at.layer + dl };
+      if (next.layer >= 0 && floor(next.x, next.y, next.layer)) options.push(next);
+    }
+  }
+  // Half the time he stays where he is and looks around.
+  const n = Math.floor(pick * options.length * 2);
+  return options[n] ?? at;
+}
