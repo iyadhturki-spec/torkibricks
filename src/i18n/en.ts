@@ -142,6 +142,11 @@ export const en = {
     police: 'Police car',
     firetruck: 'Fire truck',
     penguin: 'Penguin',
+    duck: 'Duck',
+    igloo: 'Igloo',
+    ambulance: 'Ambulance',
+    gorilla: 'Gorilla',
+    giraffe: 'Giraffe',
   },
   roles: {
     engineer: 'Engineer',

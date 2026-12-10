@@ -14,6 +14,7 @@ import { AppState, Platform } from 'react-native';
 
 import { color } from '@/design';
 import { deviceLanguage, i18n, initI18n } from '@/i18n';
+import { setUpInstall } from '@/game/install';
 import { useGame } from '@/game/progress';
 import { pauseMusic, resumeMusic } from '@/game/sound';
 import { useApp } from '@/state';
@@ -54,6 +55,7 @@ export default function RootLayout() {
       return () => watch.remove();
     }
     if (typeof document === 'undefined') return;
+    setUpInstall();
     const start = () => resumeMusic();
     const hide = () => (document.hidden ? pauseMusic() : undefined);
     document.addEventListener('pointerdown', start);

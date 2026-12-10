@@ -1,0 +1,32 @@
+// Checks that the browser version keeps working with no internet after one visit.
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const base = process.env.BASE || 'http://localhost:4173';
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const context = await browser.newContext({ viewport: { width: 900, height: 900 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  const vis = (id) => page.locator(`[data-testid="${id}"]:visible`).first();
+  await page.goto(base);
+  await page.waitForSelector('[data-testid="island-space"]', { timeout: 20000 });
+  const manifest = await page.evaluate(() => document.querySelector('link[rel="manifest"]')?.href);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForTimeout(4000);
+  const stored = await page.evaluate(async () => (await (await caches.open('torkibricks-v1')).keys()).length);
+  console.log('manifest:', manifest, '| files stored:', stored);
+  await context.setOffline(true);
+  await page.reload();
+  await page.waitForSelector('[data-testid="island-space"]', { timeout: 20000 });
+  await vis('island-jungle').click();
+  await vis('level-2').waitFor();
+  await vis('level-1').click();
+  await page.waitForSelector('[data-testid="b3d-canvas"]', { timeout: 15000 });
+  await vis('play-close').click();
+  await vis('header-back').click();
+  await vis('story-river').click();
+  await page.waitForSelector('[data-testid="b3d-canvas"]', { timeout: 15000 });
+  await vis('play-close').click().catch(() => {});
+  console.log(errors.length ? errors.join('\n') : 'works offline: map, island, 3D game, story');
+  await browser.close();
+})().catch((e) => { console.error('FAILED', e.message); process.exit(1); });

@@ -150,6 +150,11 @@ export const ar = {
     police: 'سيارة شرطة',
     firetruck: 'سيارة إطفاء',
     penguin: 'بطريق',
+    duck: 'بطة',
+    igloo: 'كوخ الثلج',
+    ambulance: 'سيارة إسعاف',
+    gorilla: 'غوريلا',
+    giraffe: 'زرافة',
     house: 'بيت صغير',
   },
   roles: {

@@ -65,29 +65,49 @@ export function Build3DGame({ goal, flashMs, hints, onDone }: Build3DGameProps) 
   });
 
   const right = matchedCount(built, goal);
-  const goalCard = (
-    <Chunky tone="card" style={wide ? { width: 300 } : undefined} faceStyle={{ padding: space.md, gap: space.xs }}>
-      <Txt variant="label" tint={color.inkSoft} center>
-        {looking ? t('game.lookWell') : t('game.goal')}
+  const { height: screen } = useWindowDimensions();
+  const pic = wide ? 260 : 104;
+  const picture = showGoal ? (
+    <View style={{ direction: 'ltr', width: wide ? undefined : 150 }}>
+      <BrickView items={goal.map((brick) => ({ brick, isNew: false }))} dimOld={false} height={pic} />
+    </View>
+  ) : wide ? (
+    <View style={{ height: pic, alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
+      <Brickling tint="purple" size={72} mood="calm" />
+      <Txt variant="label" center tint={color.inkSoft}>
+        {t('game.hidden')}
       </Txt>
-      {showGoal ? (
-        <View style={{ direction: 'ltr' }}>
-          <BrickView items={goal.map((brick) => ({ brick, isNew: false }))} dimOld={false} height={wide ? 260 : 150} />
-        </View>
-      ) : (
-        <View style={{ height: wide ? 260 : 150, alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
-          <Brickling tint="purple" size={wide ? 72 : 48} mood="calm" />
-          <Txt variant="label" center tint={color.inkSoft}>
-            {t('game.hidden')}
-          </Txt>
-          <Button label={t('game.peek')} icon="eye" tone="card" center onPress={peek} testID="peek" />
-        </View>
-      )}
-      {hints ? (
-        <Txt variant="label" center tint={right === goal.length ? color.goDeep : color.inkSoft} testID="b3d-right">
-          {t('game.b3d.right', { n: right, total: goal.length })}
-        </Txt>
-      ) : null}
+      <Button label={t('game.peek')} icon="eye" tone="card" center onPress={peek} testID="peek" />
+    </View>
+  ) : (
+    <View style={{ width: 150, height: pic, alignItems: 'center', justifyContent: 'center' }}>
+      <Button label={t('game.peek')} icon="eye" tone="card" center onPress={peek} testID="peek" />
+    </View>
+  );
+  const title = (
+    <Txt variant="label" tint={color.inkSoft} center>
+      {looking ? t('game.lookWell') : showGoal ? t('game.goal') : t('game.hidden')}
+    </Txt>
+  );
+  const count = hints ? (
+    <Txt variant="label" center tint={right === goal.length ? color.goDeep : color.inkSoft} testID="b3d-right">
+      {t('game.b3d.right', { n: right, total: goal.length })}
+    </Txt>
+  ) : null;
+  // On a phone the picture sits beside its words in one short row, so the table and the bricks fit on the screen.
+  const goalCard = wide ? (
+    <Chunky tone="card" style={{ width: 300 }} faceStyle={{ padding: space.md, gap: space.xs }}>
+      {showGoal ? title : null}
+      {picture}
+      {count}
+    </Chunky>
+  ) : (
+    <Chunky tone="card" faceStyle={{ padding: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+      {picture}
+      <View style={{ flex: 1, gap: space.xs }}>
+        {title}
+        {count}
+      </View>
     </Chunky>
   );
 
@@ -95,7 +115,7 @@ export function Build3DGame({ goal, flashMs, hints, onDone }: Build3DGameProps) 
     <View style={{ flexDirection: wide ? 'row' : 'column', gap: space.md, alignItems: wide ? 'flex-start' : 'stretch' }}>
       {goalCard}
       <View style={{ flex: wide ? 1 : undefined }}>
-        <Builder3D colors={pieces.colors} sizes={pieces.sizes} onChange={change} locked={looking} height={wide ? 420 : 320} />
+        <Builder3D colors={pieces.colors} sizes={pieces.sizes} onChange={change} locked={looking} height={wide ? 420 : Math.max(240, Math.min(320, screen - 560))} />
       </View>
     </View>
   );

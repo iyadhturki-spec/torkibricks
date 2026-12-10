@@ -1,6 +1,6 @@
 import { Torki } from '@/design/art/Torki';
 import { router, type Href } from 'expo-router';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { BrickView, Brickling, Button, Chunky, color, Icon, Screen, space, tone, Txt } from '@/design';
 import { ISLANDS, modelBricks, WEEKLY } from '@/game/levels';
@@ -26,6 +26,7 @@ export default function IslandMap() {
   const stars = useGame((s) => s.stars);
   const weeklyBest = useGame((s) => s.bestMs[WEEKLY.id]);
   const streak = useGame((s) => s.streak);
+  const roomy = useWindowDimensions().width >= 480;
   const book = stickers(stars);
 
   return (
@@ -38,9 +39,9 @@ export default function IslandMap() {
             direction: 'ltr',
           }}
         >
-          <Brickling tint="yellow" size={32} />
+          {roomy ? <Brickling tint="yellow" size={32} /> : null}
           <Torki size={64} pose="wave" />
-          <Brickling tint="red" size={32} mood="calm" />
+          {roomy ? <Brickling tint="red" size={32} mood="calm" /> : null}
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt variant="heading" numberOfLines={1}>
