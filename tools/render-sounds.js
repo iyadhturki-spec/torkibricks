@@ -75,14 +75,24 @@ save('siren', 0.7, (b) => [660, 880, 660, 880].forEach((f, i) => tone(b, i * 0.1
 save('splash', 0.4, (b) => { noise(b, 0, 0.35, 2600, 0.5); tone(b, 0.05, 900, 300, 0.3, 0.12); }, 0.6);
 save('thud', 0.4, (b) => { tone(b, 0, 140, 55, 0.35, 0.4); noise(b, 0, 0.12, 500, 0.6); }, 0.8);
 
-const CHORDS = [[261.63, 329.63, 392.0, 523.25], [220.0, 261.63, 329.63, 440.0], [174.61, 220.0, 261.63, 349.23], [196.0, 246.94, 293.66, 392.0]];
-const SHAPE = [0, 1, 2, 3, 2, 1, 2, 1];
-const BEAT = 0.42;
-save('music', CHORDS.length * SHAPE.length * BEAT, (b) => {
-  for (let step = 0; step < CHORDS.length * SHAPE.length; step++) {
-    const chord = CHORDS[Math.floor(step / SHAPE.length)];
-    const i = step % SHAPE.length;
-    note(b, step * BEAT, chord[SHAPE[i]] * 2, BEAT * 2.2, 0.5, 'sine');
-    if (i === 0) note(b, step * BEAT, chord[0] / 2, BEAT * 7, 0.6, 'triangle');
-  }
-}, 0.8);
+// One loop of every tune, from the same notes the browser plays (src/game/tunes.json; the recipe mirrors notesAt in tunes.ts).
+const TUNES = require('../src/game/tunes.json');
+const pitch = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+for (const [name, tune] of Object.entries(TUNES)) {
+  const perChord = tune.shape.length;
+  const total = tune.chords.length * perChord;
+  save(`music-${name}`, total * tune.beat, (b) => {
+    for (let s = 0; s < total; s++) {
+      const chord = tune.chords[Math.floor(s / perChord)];
+      const i = s % perChord;
+      note(b, s * tune.beat, pitch(chord[tune.shape[i]]), tune.beat * 2.2, 0.28, 'sine');
+      if (i % tune.bassEvery === 0) note(b, s * tune.beat, pitch(chord[0] - 12), tune.beat * (tune.bassEvery - 1), 0.55, 'triangle');
+      const m = tune.melody[s];
+      if (m) {
+        let held = 1;
+        while (held < 8 && !tune.melody[(s + held) % total]) held++;
+        note(b, s * tune.beat, pitch(m), tune.beat * (held + 0.6), tune.lead === 'sine' ? 0.5 : 0.36, tune.lead);
+      }
+    }
+  }, 0.8);
+}

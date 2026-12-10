@@ -6,7 +6,7 @@ import {
   BalooBhaijaan2_800ExtraBold,
 } from '@expo-google-fonts/baloo-bhaijaan-2';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -16,7 +16,8 @@ import { color } from '@/design';
 import { deviceLanguage, i18n, initI18n } from '@/i18n';
 import { setUpInstall } from '@/game/install';
 import { useGame } from '@/game/progress';
-import { pauseMusic, resumeMusic } from '@/game/sound';
+import { pauseMusic, resumeMusic, setTune } from '@/game/sound';
+import { tuneFor } from '@/game/tunes';
 import { useApp } from '@/state';
 
 void SplashScreen.preventAutoHideAsync();
@@ -65,6 +66,10 @@ export default function RootLayout() {
       document.removeEventListener('visibilitychange', hide);
     };
   }, []);
+
+  // Every part of the game has its own tune.
+  const path = usePathname();
+  useEffect(() => setTune(tuneFor(path)), [path]);
 
   const gameReady = useGame((s) => s.ready);
   const ready = fontsLoaded && hydrated && gameReady;

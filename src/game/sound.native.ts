@@ -4,6 +4,8 @@
  */
 import { type AudioPlayer, createAudioPlayer } from 'expo-audio';
 
+import type { TuneName } from './tunes';
+
 const FILES = {
   click: require('../../assets/sounds/click.wav'),
   unclick: require('../../assets/sounds/unclick.wav'),
@@ -47,7 +49,18 @@ export const thud = () => play('thud');
 
 /* ---------- Background music ---------- */
 
+const TUNE_FILES = {
+  map: require('../../assets/sounds/music-map.wav'),
+  play: require('../../assets/sounds/music-play.wav'),
+  story: require('../../assets/sounds/music-story.wav'),
+  mission: require('../../assets/sounds/music-mission.wav'),
+  world: require('../../assets/sounds/music-world.wav'),
+  rain: require('../../assets/sounds/music-rain.wav'),
+} as const;
+
 let musicOn = false;
+let tune: TuneName = 'map';
+let playing: TuneName | null = null;
 let music: AudioPlayer | null = null;
 
 export function setMusic(on: boolean) {
@@ -68,13 +81,22 @@ export function pauseMusic() {
 export function resumeMusic() {
   if (!musicOn) return;
   try {
-    if (!music) {
-      music = createAudioPlayer(require('../../assets/sounds/music.wav'));
+    if (!music || playing !== tune) {
+      music?.remove();
+      music = createAudioPlayer(TUNE_FILES[tune]);
       music.loop = true;
       music.volume = 0.22;
+      playing = tune;
     }
     music.play();
   } catch {
     // Music is a bonus.
   }
+}
+
+/** Change the tune for another part of the game. */
+export function setTune(name: TuneName) {
+  if (name === tune) return;
+  tune = name;
+  if (musicOn && music) resumeMusic();
 }

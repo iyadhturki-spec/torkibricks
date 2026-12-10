@@ -3,6 +3,8 @@
  * The click is modelled on two hard plastic parts snapping together: a sharp tick, then a
  * short hollow knock. Native builds will use the same recipe through expo-audio.
  */
+import { notesAt, TUNES, type TuneName } from './tunes';
+
 type Ctx = AudioContext;
 let ctx: Ctx | null = null;
 let muted = false;
@@ -115,17 +117,10 @@ export const thud = () =>
 /* ---------- Background music ---------- */
 
 /**
- * A calm tune made on the spot, like the other sounds: a slow broken chord on a soft sine voice
- * with a quiet bass note under it. Four chords, eight notes each, so it never feels busy.
+ * Tunes made on the spot, like the other sounds. Every part of the game has its own (tunes.ts):
+ * a broken chord, a quiet bass note and a melody, played on soft voices so it never feels busy.
  */
-const CHORDS: number[][] = [
-  [261.63, 329.63, 392.0, 523.25],
-  [220.0, 261.63, 329.63, 440.0],
-  [174.61, 220.0, 261.63, 349.23],
-  [196.0, 246.94, 293.66, 392.0],
-];
-const SHAPE = [0, 1, 2, 3, 2, 1, 2, 1];
-const BEAT = 0.42;
+let tune: TuneName = 'map';
 let musicOn = false;
 let musicTimer: ReturnType<typeof setInterval> | null = null;
 let musicStep = 0;
@@ -150,14 +145,30 @@ function schedule() {
   if (!c || !musicGain) return;
   if (musicAt < c.currentTime) musicAt = c.currentTime + 0.05;
   // Keep about a second of notes queued; the timer tops it up.
-  while (musicAt < c.currentTime + 1.2) {
-    const chord = CHORDS[Math.floor(musicStep / SHAPE.length) % CHORDS.length];
-    const i = musicStep % SHAPE.length;
-    musicNote(c, musicGain, musicAt, chord[SHAPE[i]] * 2, BEAT * 2.2, 0.5, 'sine');
-    if (i === 0) musicNote(c, musicGain, musicAt, chord[0] / 2, BEAT * 7, 0.6, 'triangle');
+  const now = TUNES[tune];
+  while (musicAt < c.currentTime + 0.9) {
+    for (const n of notesAt(now, musicStep)) musicNote(c, musicGain, musicAt, n.freq, n.length, n.gain, n.voice);
     musicStep++;
-    musicAt += BEAT;
+    musicAt += now.beat;
   }
+}
+
+/** Change the tune: the old one fades out and the new one starts from its beginning. */
+export function setTune(name: TuneName) {
+  if (name === tune) return;
+  tune = name;
+  musicStep = 0;
+  if (!ctx || !musicGain || !musicTimer) return;
+  // The notes already queued belong to the old tune: let them fade, and start the new one on a fresh line.
+  const old = musicGain;
+  old.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+  setTimeout(() => old.disconnect(), 1500);
+  musicGain = ctx.createGain();
+  musicGain.gain.value = 0;
+  musicGain.connect(ctx.destination);
+  musicGain.gain.setTargetAtTime(0.05, ctx.currentTime + 0.25, 0.4);
+  musicAt = ctx.currentTime + 0.3;
+  schedule();
 }
 
 /** Whether music is wanted. It only really starts after the first touch, as browsers require. */
