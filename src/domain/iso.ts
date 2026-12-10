@@ -7,15 +7,23 @@ import type { Brick } from './challenges';
 export const UNIT = 20;
 /** A brick is 1.2 studs tall, as real bricks are (9.6 mm tall on an 8 mm stud grid). */
 export const HEIGHT = UNIT * 1.2;
-const COS = 0.866;
+const ACROSS_X = 0.96;
+const ACROSS_Y = 0.2;
+const DEPTH_X = 0.52;
+const DEPTH_Y = 0.46;
 
 export interface Point {
   x: number;
   y: number;
 }
 
+/**
+ * Where a point of the model lands on the picture. The long side of a model (x) runs almost
+ * straight across, the way building instructions show it, and the depth (y) comes toward the
+ * viewer at a slant, so the front of a model reads clearly and the top studs still show.
+ */
 export function project(x: number, y: number, z: number): Point {
-  return { x: (x - y) * UNIT * COS, y: (x + y) * UNIT * 0.5 - z * HEIGHT };
+  return { x: x * UNIT * ACROSS_X - y * UNIT * DEPTH_X, y: x * UNIT * ACROSS_Y + y * UNIT * DEPTH_Y - z * HEIGHT };
 }
 
 /** True when `a` is fully behind or below `b` along some axis, so `a` must be drawn first. */

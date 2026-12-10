@@ -60,7 +60,7 @@ function PlayLevel({ id }: { id: string }) {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
       <IconButton icon="close" label={t('common.close')} onPress={leave} testID="play-close" />
       <Txt variant="heading" style={{ flex: 1 }}>
-        {weekly ? t('game.weekly.title') : practice ? `${t('game.practiceTitle')}: ${t(`game.kinds.${level.kind}`)} ${level.tier}` : `${level.n}. ${t(`game.kinds.${level.kind}`)}`}
+        {weekly ? t('game.weekly.title', { name: t(`challenges.${WEEKLY.model}`) }) : practice ? `${t('game.practiceTitle')}: ${t(`game.kinds.${level.kind}`)} ${level.tier}` : `${level.n}. ${t(`game.kinds.${level.kind}`)}`}
       </Txt>
     </View>
   );

@@ -188,6 +188,16 @@ describe('School islands, practice and rewards', () => {
     expect(practiceLevel('practice-half-4')).toBeUndefined();
   });
 
+  it('changes the weekly challenge every Monday and only uses real models', () => {
+    const { weeklyLevel, weekNumber, WEEKLY_MODELS } = require('@/game/levels');
+    const { CHALLENGES } = require('@/domain/challenges');
+    // Sunday 6 and Monday 7 December 2026.
+    expect(weekNumber(new Date(2026, 11, 7))).toBe(weekNumber(new Date(2026, 11, 6)) + 1);
+    expect(weeklyLevel(new Date(2026, 11, 7)).id).toBe(weeklyLevel(new Date(2026, 11, 13)).id);
+    expect(weeklyLevel(new Date(2026, 11, 14)).model).not.toBe(weeklyLevel(new Date(2026, 11, 7)).model);
+    for (const id of WEEKLY_MODELS) expect(CHALLENGES.some((c: { id: string }) => c.id === id)).toBe(true);
+  });
+
   it('counts days in a row', () => {
     expect(nextStreak('', 0, '2026-12-10')).toBe(1);
     expect(nextStreak('2026-12-10', 1, '2026-12-10')).toBe(1);

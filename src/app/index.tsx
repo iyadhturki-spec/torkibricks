@@ -266,7 +266,7 @@ export default function IslandMap() {
             {t('game.weekly.badge')}
           </Txt>
           <Txt variant="title" tint={color.white}>
-            {t('game.weekly.title')}
+            {t('game.weekly.title', { name: t(`challenges.${WEEKLY.model}`) })}
           </Txt>
           <Txt tint="#DCD9E6">{t('game.weekly.body')}</Txt>
           {weeklyBest ? (

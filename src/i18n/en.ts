@@ -563,8 +563,8 @@ export const en = {
     },
     weekly: {
       badge: 'Challenge of the week',
-      title: 'Camel dash',
-      body: 'Build the camel as fast as you can. Film it and challenge a friend!',
+      title: '{{name}} dash',
+      body: 'Build it as fast as you can. Film it and challenge a friend! A new one comes every Monday.',
       play: 'Go!',
       share: 'Film your screen while you play, then share your time.',
     },

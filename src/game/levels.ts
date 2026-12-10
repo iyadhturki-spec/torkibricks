@@ -236,7 +236,21 @@ export function modelBricks(modelId: string): Brick[] {
 }
 
 /** The weekly challenge: a build against the clock, made to be filmed and shared. */
-export const WEEKLY: LevelDef = { id: 'weekly-1', island: 'weekly', n: 0, kind: 'copy', tier: 2, model: 'camel' };
+export const WEEKLY_MODELS = ['camel', 'police', 'penguin', 'firetruck', 'gorilla', 'bridge', 'ambulance', 'giraffe', 'igloo', 'rocket', 'boat', 'robot'];
+
+/** Weeks since Monday 5 January 1970, in the device's own time, so the challenge changes on Monday morning. */
+export function weekNumber(date: Date): number {
+  const local = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.floor((local / 86400000 - 4) / 7);
+}
+
+/** This week's challenge. Each week has its own id, so each week has its own best time. */
+export function weeklyLevel(date: Date): LevelDef {
+  const week = weekNumber(date);
+  return { id: `weekly-${week}`, island: 'weekly', n: 0, kind: 'copy', tier: 2, model: WEEKLY_MODELS[week % WEEKLY_MODELS.length] };
+}
+
+export const WEEKLY: LevelDef = weeklyLevel(new Date());
 
 /** Movement cards shown after every third level: real hands, real bricks. */
 export const HANDS_CARDS = ['otherHand', 'eyesClosed', 'tallTower', 'sortColors'] as const;
