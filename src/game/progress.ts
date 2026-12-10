@@ -5,6 +5,7 @@ import { storage } from '@/data/storage';
 import { CHALLENGES } from '@/domain/challenges';
 
 import { ISLANDS, LEVELS } from './levels';
+import { MISSIONS } from './missions';
 import { PICTURES, type PictureTier } from './pictures';
 import { setMusic, setMuted } from './sound';
 import { STORY, WORLDS, type StoryWorld } from './story';
@@ -111,6 +112,7 @@ export function isOpen(stars: Record<string, number>, levelId: string): boolean 
 export const SKILL_ITEMS: { id: string; skill: Skill }[] = [
   ...LEVELS.map((l) => ({ id: l.id, skill: SKILL_OF[l.kind] })),
   ...STORY.map((s) => ({ id: `story-${s.id}`, skill: 'sequence' as Skill })),
+  ...MISSIONS.map((m) => ({ id: `mission-${m.id}`, skill: (m.auto ? 'spatial' : 'sequence') as Skill })),
   ...PICTURES.map((p) => ({ id: `pic-${p.id}`, skill: 'motor' as Skill })),
   ...CHALLENGES.map((c) => ({ id: `real-${c.id}`, skill: 'motor' as Skill })),
 ];
@@ -129,7 +131,8 @@ export function skillSummary(stars: Record<string, number>): { skill: Skill; won
 
 /** Stickers: one for each finished island, story world and step of the brick pictures, and one for building with real bricks. Earned, never bought. */
 export type Sticker = { id: string; kind: 'island'; island: string; earned: boolean } | { id: string; kind: 'world'; world: StoryWorld; earned: boolean } | { id: string; kind: 'pictures'; tier: PictureTier; earned: boolean }
-  | { id: string; kind: 'real'; earned: boolean };
+  | { id: string; kind: 'real'; earned: boolean }
+  | { id: string; kind: 'missions'; earned: boolean };
 
 /** Real builds needed for the real-bricks sticker. */
 export const REAL_GOAL = 5;
@@ -141,6 +144,7 @@ export function stickers(stars: Record<string, number>): Sticker[] {
     ...WORLDS.map((world) => ({ id: `world-${world}`, kind: 'world' as const, world, earned: all(STORY.filter((s) => s.world === world).map((s) => `story-${s.id}`)) })),
     ...([1, 2, 3] as const).map((tier) => ({ id: `pictures-${tier}`, kind: 'pictures' as const, tier, earned: all(PICTURES.filter((p) => p.tier === tier).map((p) => `pic-${p.id}`)) })),
     { id: 'real', kind: 'real' as const, earned: CHALLENGES.filter((c) => stars[`real-${c.id}`]).length >= REAL_GOAL },
+    { id: 'missions', kind: 'missions' as const, earned: all(MISSIONS.map((m) => `mission-${m.id}`)) },
   ];
 }
 

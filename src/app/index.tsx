@@ -4,6 +4,7 @@ import { useWindowDimensions, View } from 'react-native';
 
 import { BrickView, Brickling, Button, Chunky, color, Icon, Screen, space, tone, Txt } from '@/design';
 import { ISLANDS, modelBricks, WEEKLY } from '@/game/levels';
+import { MISSIONS } from '@/game/missions';
 import { doneOnIsland, stickers, useGame } from '@/game/progress';
 import { speak } from '@/game/speak';
 import { STORY, WORLDS } from '@/game/story';
@@ -72,6 +73,39 @@ export default function IslandMap() {
           </View>
         </Chunky>
       ) : null}
+
+      <Chunky tone="warn" depth="lg" round="xl" faceStyle={{ padding: space.lg, gap: space.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <Torki size={92} pose="cheer" />
+          <View style={{ flex: 1 }}>
+            <Txt variant="title">{t('game.mission.title')}</Txt>
+            <Txt>{t('game.mission.body')}</Txt>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+          {MISSIONS.map((mission, i) => {
+            const won = stars[`mission-${mission.id}`] ?? 0;
+            const open = i === 0 || Boolean(stars[`mission-${MISSIONS[i - 1].id}`]);
+            return (
+              <Chunky
+                key={mission.id}
+                tone={open ? 'card' : 'quiet'}
+                depth="lg"
+                onPress={open ? () => router.push(`/mission/${mission.id}` as Href) : undefined}
+                testID={`mission-${mission.id}`}
+                style={{ flexGrow: 1, flexBasis: 150 }}
+                faceStyle={{ padding: space.md, alignItems: 'center', gap: 2, minHeight: 96, justifyContent: 'center' }}
+              >
+                {open ? <Txt variant="title">{i + 1}</Txt> : <Icon name="lock" size={28} tint={color.inkFaint} />}
+                <Txt variant="label" center tint={open ? color.inkSoft : color.inkFaint}>
+                  {t(`game.mission.names.${mission.id}`)}
+                </Txt>
+                {won ? <Stars count={won} size={18} /> : null}
+              </Chunky>
+            );
+          })}
+        </View>
+      </Chunky>
 
       {WORLDS.map((world) => (
         <Chunky key={world} tone={WORLD_LOOK[world].tone} depth="lg" round="xl" faceStyle={{ padding: space.lg, gap: space.md }}>

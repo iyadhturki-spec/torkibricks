@@ -25,15 +25,17 @@ function Arrow({ turn }: { turn: number }) {
 }
 
 /** The 3D building table with its controls: choose a piece, turn it, tap where it goes. */
-export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery }: Builder3DProps) {
+export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, limit }: Builder3DProps) {
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<BrickScene | null>(null);
   const [failed, setFailed] = useState(false);
   const [bricks, setBricks] = useState<Brick[]>(initial ?? []);
   const [past, setPast] = useState<Brick[][]>([]);
-  const [mode, setMode] = useState<'add' | 'move'>('add');
-  const [piece, setPiece] = useState<Piece>({ color: colors[0], w: sizes[0][1], d: sizes[0][0] });
+  const [mode, setMode] = useState<'add' | 'move'>(sizes.length > 0 ? 'add' : 'move');
+  const canAdd = sizes.length > 0;
+  const started = useRef((initial ?? []).length);
+  const [piece, setPiece] = useState<Piece>({ color: colors[0], w: sizes[0]?.[1] ?? 2, d: sizes[0]?.[0] ?? 2 });
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   // The brick that was just put down, so the scene can let it fall and settle once.
@@ -42,8 +44,8 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
 
   // The scene's event handlers must always see the latest state.
   const land = fixed ?? NO_LAND;
-  const live = useRef({ bricks, mode, piece, picked, locked, land, blocked });
-  live.current = { bricks, mode, piece, picked, locked, land, blocked };
+  const live = useRef({ bricks, mode, piece, picked, locked, land, blocked, limit });
+  live.current = { bricks, mode, piece, picked, locked, land, blocked, limit };
   /** A brick may not land on a character: not on his feet, not on his head. */
   const clear = useCallback((spot: { x: number; y: number; z: number; w: number; d: number }) => {
     const hit = (live.current.blocked ?? []).some(
@@ -123,6 +125,10 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         // Land is something to build on, never something to pick up.
         const hit = isLand(tapped.brickId) ? { ...tapped, brickId: undefined } : tapped;
         if (s.mode === 'add') {
+          if (s.limit !== undefined && s.bricks.length - started.current >= s.limit) {
+            nope();
+            return setNote('limit');
+          }
           const id = newId();
           const spot = landing([...s.land, ...s.bricks], s.piece, hit);
           if (!clear(spot)) return;
@@ -177,6 +183,12 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   useEffect(() => {
     sceneRef.current?.setActors(actors ?? []);
   }, [actors]);
+  const effectKey = effect?.key;
+  useEffect(() => {
+    if (effect) sceneRef.current?.burst(effect, effect.kind);
+    // Only a new key starts a new shower.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectKey]);
   const walkKey = walk?.key;
   useEffect(() => {
     if (!walk) return;
@@ -221,7 +233,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   };
 
   const sameSize = (s: [number, number]) => Math.min(piece.w, piece.d) === s[0] && Math.max(piece.w, piece.d) === s[1];
-  const hint = note === 'busy' ? t('game.b3d.busy') : note === 'stuck' ? t('game.b3d.stuck') : mode === 'add' ? t('game.b3d.addHint') : pickedBrick ? t('game.b3d.moveHint2') : t('game.b3d.moveHint');
+  const hint = note === 'limit' ? t('game.b3d.limit') : note === 'busy' ? t('game.b3d.busy') : note === 'stuck' ? t('game.b3d.stuck') : mode === 'add' ? t('game.b3d.addHint') : pickedBrick ? t('game.b3d.moveHint2') : t('game.b3d.moveHint');
 
   return (
     <View style={{ gap: space.md }}>
@@ -282,7 +294,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       </Txt>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', opacity: locked ? 0.35 : 1 }}>
-        <Button label={t('game.b3d.add')} icon="plus" tone={mode === 'add' ? 'ink' : 'card'} onPress={() => { setMode('add'); setNote(null); }} testID="b3d-add" />
+        {canAdd ? <Button label={t('game.b3d.add')} icon="plus" tone={mode === 'add' ? 'ink' : 'card'} onPress={() => { setMode('add'); setNote(null); }} testID="b3d-add" /> : null}
         <Button label={t('game.b3d.move')} tone={mode === 'move' ? 'ink' : 'card'} onPress={() => { setMode('move'); setNote(null); }} testID="b3d-move" />
         <Button label={t('game.b3d.turn')} icon="swap" tone="card" onPress={turnPiece} testID="b3d-turn" />
         <Button label={t('game.b3d.remove')} icon="trash" tone="card" disabled={!pickedBrick} onPress={remove} testID="b3d-remove" />

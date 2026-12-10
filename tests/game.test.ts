@@ -208,7 +208,7 @@ describe('School islands, practice and rewards', () => {
 
   it('gives a sticker only for a finished island, world or picture set', () => {
     expect(stickers({}).filter((s: { earned: boolean }) => s.earned)).toEqual([]);
-    expect(stickers({})).toHaveLength(15);
+    expect(stickers({})).toHaveLength(16);
     const real = Object.fromEntries(['tower', 'stairs', 'tree', 'boat', 'camel'].map((id) => [`real-${id}`, 3]));
     expect(stickers(real).find((s: { id: string }) => s.id === 'real').earned).toBe(true);
     expect(stickers({ 'real-tower': 3 }).find((s: { id: string }) => s.id === 'real').earned).toBe(false);

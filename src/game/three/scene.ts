@@ -19,7 +19,8 @@ const STUD_H = 0.2;
 const DROP_MS = 260;
 const HOP_MS = 250;
 
-export type ActorKind = 'brickling' | 'fire' | 'car' | 'truck' | 'rock' | 'rope' | 'ice';
+export type ActorKind = 'brickling' | 'fire' | 'car' | 'truck' | 'rock' | 'rope' | 'ice' | 'gem';
+export type EffectKind = 'confetti' | 'sparkle' | 'dust' | 'splash';
 
 export interface Actor {
   id: string;
@@ -29,9 +30,13 @@ export interface Actor {
   layer: number;
   /** Default: a Brickling. */
   kind?: ActorKind;
-  hat?: 'fire' | 'police' | 'gorilla' | 'monkey' | 'duck' | 'penguin' | 'torki';
+  hat?: 'fire' | 'police' | 'gorilla' | 'monkey' | 'duck' | 'penguin' | 'torki' | 'cat' | 'rabbit';
   /** Cars: drive back and forth this many studs along the road. */
   sway?: number;
+  /** A little one: drawn three quarters the size. */
+  small?: boolean;
+  /** Hops (or rolls) to its new place when it changes by one cell, instead of jumping there. */
+  moves?: boolean;
 }
 
 export interface Pointed {
@@ -301,6 +306,39 @@ function makeBrickling(tint: keyof typeof brickColors, hat?: Actor['hat']): THRE
       group.add(tail);
     }
   }
+  if (hat === 'cat' || hat === 'rabbit') {
+    // Pointed ears and whiskers for the kitten; long ears with a pink inside and a round tail for the rabbit.
+    const pink = new THREE.MeshBasicMaterial({ color: '#F7A8B8' });
+    for (const sx of [-1, 1]) {
+      const ear = hat === 'cat' ? new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 4), body) : new THREE.Mesh(new RoundedBoxGeometry(0.17, 0.62, 0.1, 3, 0.05), body);
+      ear.position.set(sx * 0.26, hat === 'cat' ? 0.93 : 1.1, 0);
+      ear.rotation.z = sx * (hat === 'cat' ? -0.15 : -0.12);
+      ear.castShadow = true;
+      group.add(ear);
+      if (hat === 'rabbit') {
+        const inner = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.42), pink);
+        inner.position.set(sx * 0.26, 1.1, 0.052);
+        inner.rotation.z = ear.rotation.z;
+        group.add(inner);
+      } else {
+        for (const dy of [-0.04, 0.04]) {
+          const whisker = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.02), new THREE.MeshBasicMaterial({ color: ui.ink }));
+          whisker.position.set(sx * 0.3, 0.33 + dy, 0.336);
+          whisker.rotation.z = sx * dy * 4;
+          group.add(whisker);
+        }
+      }
+    }
+    const nose = new THREE.Mesh(new THREE.CircleGeometry(0.045, 12), pink);
+    nose.position.set(0, 0.4, 0.337);
+    group.add(nose);
+    const tail = hat === 'cat' ? new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 8, 18, Math.PI), body) : new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), new THREE.MeshBasicMaterial({ color: '#FFFFFF' }));
+    if (hat === 'cat') {
+      tail.position.set(0.3, 0.5, -0.33);
+      tail.rotation.y = Math.PI / 2;
+    } else tail.position.set(0, 0.25, -0.38);
+    group.add(tail);
+  }
   group.userData.glides = hat === 'penguin';
   group.scale.setScalar(hat === 'gorilla' ? 1.85 : 1.45);
   return group;
@@ -378,6 +416,35 @@ function makeRock(): THREE.Group {
   group.add(big);
   return group;
 }
+
+/** A golden star to pick up: it floats and turns. */
+function makeGem(): THREE.Group {
+  const group = new THREE.Group();
+  const gold = new THREE.MeshStandardMaterial({ color: '#FFD23F', emissive: '#F5A300', emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.2, flatShading: true });
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), gold);
+  gem.position.y = 0.95;
+  gem.scale.y = 1.25;
+  gem.castShadow = true;
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.44, 20), new THREE.MeshBasicMaterial({ color: '#FFE98A', transparent: true, opacity: 0.55 }));
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.03;
+  group.add(gem, glow);
+  group.userData.spin = gem;
+  return group;
+}
+
+const SPARK_COLOURS: Record<EffectKind, string[]> = {
+  confetti: ['#F0603A', '#FFD23F', '#4FB4F0', '#5CC98B', '#B07CE8', '#FFFFFF'],
+  sparkle: ['#FFD23F', '#FFF3B0', '#FFFFFF'],
+  dust: ['#B9B4C6', '#D9D5E2', '#8F8AA0'],
+  splash: ['#4FB4F0', '#BFE8FF', '#FFFFFF'],
+};
+const sparkGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+const sparkMaterials = new Map<string, THREE.MeshBasicMaterial>();
+const sparkMaterial = (hex: string) => {
+  if (!sparkMaterials.has(hex)) sparkMaterials.set(hex, new THREE.MeshBasicMaterial({ color: hex }));
+  return sparkMaterials.get(hex)!;
+};
 
 /** A clear block of ice. */
 function makeIce(): THREE.Group {
@@ -495,8 +562,10 @@ function makeTruck(): THREE.Group {
 
 function makeActor(a: Actor): THREE.Group {
   const kind = a.kind ?? 'brickling';
-  const group = kind === 'ice' ? makeIce() : kind === 'rock' ? makeRock() : kind === 'rope' ? makeRope() : kind === 'fire' ? makeFire() : kind === 'car' ? makeCar(a.tint) : kind === 'truck' ? makeTruck() : a.hat === 'torki' ? makeTorki() : makeBrickling(a.tint, a.hat);
+  const group = kind === 'gem' ? makeGem() : kind === 'ice' ? makeIce() : kind === 'rock' ? makeRock() : kind === 'rope' ? makeRope() : kind === 'fire' ? makeFire() : kind === 'car' ? makeCar(a.tint) : kind === 'truck' ? makeTruck() : a.hat === 'torki' ? makeTorki() : makeBrickling(a.tint, a.hat);
   group.userData.kind = kind;
+  if (kind === 'rock' || kind === 'car') group.userData.glides = true;
+  if (a.small) group.scale.multiplyScalar(0.75);
   return group;
 }
 
@@ -518,6 +587,8 @@ export class BrickScene {
   private water = new THREE.Group();
   private scenery = new THREE.Group();
   private actors = new THREE.Group();
+  private sparks = new THREE.Group();
+  private sparkList: { mesh: THREE.Mesh; v: THREE.Vector3; born: number; life: number }[] = [];
   private walks = new Map<
     string,
     {
@@ -526,6 +597,7 @@ export class BrickScene {
       done: () => void;
     }
   >();
+  private lastSpark = 0;
   private landTop = 0;
   private ghost = new THREE.Group();
   private plate: THREE.Mesh;
@@ -596,7 +668,7 @@ export class BrickScene {
     studs.receiveShadow = true;
     studs.castShadow = true;
     this.scene.add(studs);
-    this.scene.add(this.scenery, this.terrain, this.water, this.bricks, this.ghost, this.actors);
+    this.scene.add(this.scenery, this.terrain, this.water, this.bricks, this.ghost, this.actors, this.sparks);
 
     this.listen();
     this.loop();
@@ -690,7 +762,15 @@ export class BrickScene {
       }
       mesh.userData.sway = a.sway ?? 0;
       mesh.userData.home = this.actorPlace(a);
-      if (!this.walks.has(a.id)) mesh.position.copy(this.actorPlace(a));
+      const was = mesh.userData.at as { x: number; y: number; layer: number } | undefined;
+      mesh.userData.at = { x: a.x, y: a.y, layer: a.layer };
+      if (a.moves && was && Math.abs(was.x - a.x) + Math.abs(was.y - a.y) === 1) {
+        // One cell on: hop there instead of jumping.
+        this.walks.set(a.id, { path: [was, { x: a.x, y: a.y, layer: a.layer }], began: performance.now(), done: () => {} });
+      } else if (a.moves && was && (was.x !== a.x || was.y !== a.y)) {
+        this.walks.delete(a.id);
+        mesh.position.copy(this.actorPlace(a));
+      } else if (!this.walks.has(a.id)) mesh.position.copy(this.actorPlace(a));
     }
     for (const c of [...this.actors.children]) {
       if (!list.some((a) => a.id === c.userData.actorId)) this.actors.remove(c);
@@ -702,6 +782,23 @@ export class BrickScene {
   walk(actorId: string, path: { x: number; y: number; layer: number }[], done: () => void) {
     if (path.length < 2) return done();
     this.walks.set(actorId, { path, began: performance.now(), done });
+    this.dirty = true;
+  }
+
+  /** A little shower of bits: confetti for a win, sparkles for a star, dust for a bump, drops for a splash. */
+  burst(at: { x: number; y: number; layer: number }, kind: EffectKind) {
+    const colours = SPARK_COLOURS[kind];
+    const origin = this.actorPlace(at);
+    const many = kind === 'confetti' ? 46 : 18;
+    for (let i = 0; i < many; i++) {
+      const mesh = new THREE.Mesh(sparkGeo, sparkMaterial(colours[i % colours.length]));
+      mesh.position.copy(origin).add(new THREE.Vector3(0, 0.6, 0));
+      const turn = Math.random() * Math.PI * 2;
+      const out = kind === 'confetti' ? 1.6 + Math.random() * 2.6 : 0.8 + Math.random() * 1.6;
+      const up = kind === 'dust' ? 1.2 + Math.random() * 1.5 : kind === 'confetti' ? 5 + Math.random() * 4 : 3 + Math.random() * 2.5;
+      this.sparks.add(mesh);
+      this.sparkList.push({ mesh, v: new THREE.Vector3(Math.cos(turn) * out, up, Math.sin(turn) * out), born: performance.now(), life: kind === 'confetti' ? 1500 : 800 });
+    }
     this.dirty = true;
   }
 
@@ -798,6 +895,7 @@ export class BrickScene {
             // Wheels stay on the road, nose points where it drives.
             if (a.x !== b.x || a.z !== b.z) mesh.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
           } else if (!mesh.userData.glides) mesh.position.y += Math.sin(f * Math.PI) * 0.55;
+          else if (mesh.userData.kind === 'rock') mesh.children[0].rotation.x = mesh.children[0].rotation.z = (now / 120) % (Math.PI * 2);
         }
         if (t >= w.path.length - 1) {
           this.walks.delete(id);
@@ -806,11 +904,35 @@ export class BrickScene {
       }
       this.dirty = true;
     }
+    if (this.sparkList.length > 0) {
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - this.lastSpark) / 1000);
+      for (const s of [...this.sparkList]) {
+        const age = (now - s.born) / s.life;
+        if (age >= 1) {
+          this.sparks.remove(s.mesh);
+          this.sparkList.splice(this.sparkList.indexOf(s), 1);
+          continue;
+        }
+        s.v.y -= 11 * dt;
+        s.mesh.position.addScaledVector(s.v, dt);
+        s.mesh.rotation.x += dt * 9;
+        s.mesh.rotation.z += dt * 7;
+        s.mesh.scale.setScalar(1 - age * age);
+      }
+      this.dirty = true;
+    }
+    this.lastSpark = performance.now();
     // Fire flickers and cars drive up and down their road.
     const clock = performance.now() / 1000;
     for (const actor of this.actors.children) {
       const kind = actor.userData.kind as ActorKind;
-      if (kind === 'fire') {
+      if (kind === 'gem') {
+        const gem = actor.userData.spin as THREE.Mesh;
+        gem.rotation.y = clock * 2.2;
+        gem.position.y = 0.95 + Math.sin(clock * 3 + actor.id) * 0.08;
+        this.dirty = true;
+      } else if (kind === 'fire') {
         const seed = actor.id * 1.7;
         actor.scale.set(1 + Math.sin(clock * 9 + seed) * 0.08, 1 + Math.sin(clock * 7 + seed) * 0.16, 1 + Math.cos(clock * 8 + seed) * 0.08);
         this.dirty = true;

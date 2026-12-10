@@ -361,13 +361,13 @@ export function heightAt(bricks: Brick[], x: number, y: number): number {
   return h;
 }
 
-type Node = Spot & { layer: number };
+export type Node = Spot & { layer: number };
 
 /** The fixed land of a scene; the reward (a vine ladder) is part of it once the helper is done. */
 export const landOf = (scene: StoryScene, cleared: boolean): Brick[] => (cleared && scene.reward ? [...scene.land, ...scene.reward] : scene.land);
 
 /** Builds the test "can one stand in this cell with feet at this layer?". Swimmers may also be in open water. */
-function floorOf(scene: StoryScene, built: Brick[], banned: Spot[], swim = false) {
+export function floorOf(scene: Pick<StoryScene, 'land' | 'water'>, built: Brick[], banned: Spot[], swim = false) {
   const all = [...scene.land, ...built];
   const wet = new Set(scene.water.map((s) => `${s.x},${s.y}`));
   const no = new Set(banned.map((s) => `${s.x},${s.y}`));
