@@ -24,10 +24,18 @@ export function ChoiceGame({ rounds, aloud, onDone }: ChoiceGameProps) {
   const [solved, setSolved] = useState(false);
   const [mistakes, setMistakes] = useState(0);
   const round = rounds[index];
+  // Memory rounds: the picture shows for a moment, then hides, and only then the choices appear.
+  const [looking, setLooking] = useState(Boolean(rounds[0]?.hideMs));
+  useEffect(() => {
+    if (!round.hideMs) return setLooking(false);
+    setLooking(true);
+    const timer = setTimeout(() => setLooking(false), round.hideMs);
+    return () => clearTimeout(timer);
+  }, [index, round.hideMs]);
 
   const params: Record<string, string | number> = { ...(round.say.params ?? {}) };
   for (const key of round.colorParams ?? []) params[key] = t(`game.colors.${params[key]}`);
-  const question = t(round.say.key, params) as string;
+  const question = (looking ? t('game.lookWell') : t(round.say.key, params)) as string;
 
   useEffect(() => {
     if (aloud) speak(question, language);
@@ -79,14 +87,14 @@ export function ChoiceGame({ rounds, aloud, onDone }: ChoiceGameProps) {
         <Button label={t('game.hear')} icon="chat" tone="card" center onPress={() => speak(question, language)} testID="hear" />
       </View>
 
-      {round.show ? (
+      {round.show && (!round.hideMs || looking) ? (
         <Chunky tone="card" style={{ alignSelf: 'center', width: '100%', maxWidth: 560 }} faceStyle={{ padding: space.md }}>
           <VisualView visual={round.show} height={150} />
         </Chunky>
       ) : null}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md, direction: 'ltr' }}>
-        {round.options.map((option, i) => {
+        {(looking ? [] : round.options).map((option, i) => {
           const right = solved && i === round.answer;
           const wrong = tried.includes(i);
           return (

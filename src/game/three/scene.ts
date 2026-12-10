@@ -124,6 +124,50 @@ function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked'): THREE.Grou
 }
 
 /** A soft round shadow under the plate, painted once. */
+/** A piece of scenery: bricks given as [dx, dy, layer, w, d, colour] from its corner. */
+type Prop = [number, number, number, number, number, keyof typeof brickColors][];
+export type SceneryKind = 'journey' | 'rescue' | 'jungle' | 'pond' | 'ice';
+
+const TREE: Prop = [[1, 1, 0, 1, 1, 'brown'], [1, 1, 1, 1, 1, 'brown'], [0, 0, 2, 3, 3, 'green'], [1, 1, 3, 1, 1, 'green']];
+const PINE: Prop = [[1, 1, 0, 1, 1, 'brown'], [0, 0, 1, 3, 3, 'green'], [0, 1, 2, 3, 1, 'green'], [1, 1, 3, 1, 1, 'white']];
+const PALM: Prop = [[1, 1, 0, 1, 1, 'brown'], [1, 1, 1, 1, 1, 'brown'], [1, 1, 2, 1, 1, 'brown'], [0, 1, 3, 3, 1, 'green'], [1, 0, 4, 1, 3, 'green']];
+const HOUSE: Prop = [[0, 0, 0, 3, 3, 'red'], [0, 0, 1, 3, 3, 'white'], [0, 0, 2, 3, 3, 'blue']];
+const STATION: Prop = [[0, 0, 0, 3, 3, 'white'], [0, 0, 1, 3, 3, 'red'], [1, 1, 2, 1, 1, 'yellow']];
+const SNOWMAN: Prop = [[0, 0, 0, 2, 2, 'white'], [0, 0, 1, 2, 2, 'white'], [0, 0, 2, 1, 1, 'orange']];
+const ICEBERG: Prop = [[0, 0, 0, 3, 2, 'white'], [0, 0, 1, 2, 2, 'blue'], [0, 0, 2, 1, 1, 'white']];
+const REEDS: Prop = [[0, 0, 0, 1, 1, 'green'], [0, 0, 1, 1, 1, 'green'], [0, 0, 2, 1, 1, 'brown'], [2, 1, 0, 1, 1, 'green'], [2, 1, 1, 1, 1, 'brown']];
+const BUSH: Prop = [[0, 0, 0, 2, 2, 'green']];
+const FLOWER = (c: keyof typeof brickColors): Prop => [[0, 0, 0, 1, 1, 'green'], [0, 0, 1, 1, 1, c]];
+const LILY: Prop = [[0, 0, 0, 2, 2, 'green'], [0, 0, 1, 1, 1, 'purple']];
+const CONE: Prop = [[0, 0, 0, 1, 1, 'orange'], [0, 0, 1, 1, 1, 'white']];
+const DRIFT: Prop = [[0, 0, 0, 2, 2, 'white']];
+const CRYSTAL: Prop = [[0, 0, 0, 1, 1, 'blue'], [0, 0, 1, 1, 1, 'blue']];
+
+const SCENERY: Record<SceneryKind, { ground: string; tall: Prop[]; low: Prop[] }> = {
+  journey: { ground: '#CFE8B4', tall: [TREE, TREE, PINE], low: [FLOWER('red'), BUSH, FLOWER('yellow')] },
+  rescue: { ground: '#D5D2DC', tall: [HOUSE, STATION, TREE], low: [CONE, BUSH, CONE] },
+  jungle: { ground: '#9ED39A', tall: [PALM, TREE, PALM], low: [BUSH, FLOWER('purple'), FLOWER('orange')] },
+  pond: { ground: '#A9D3EE', tall: [REEDS, TREE, REEDS], low: [LILY, FLOWER('yellow'), LILY] },
+  ice: { ground: '#EDF5FB', tall: [PINE, ICEBERG, SNOWMAN], low: [DRIFT, CRYSTAL, DRIFT] },
+};
+/** Corners of the props, in studs. The plate is 0 to 11; the far sides are the low x and low y edges. */
+const FAR_SPOTS: [number, number][] = [
+  [-5, -5],
+  [-5, 0],
+  [-5, 5],
+  [-5, 10],
+  [0, -5],
+  [5, -5],
+  [10, -5],
+];
+const NEAR_SPOTS: [number, number][] = [
+  [14, 1],
+  [14, 6],
+  [14, 11],
+  [2, 14],
+  [7, 14],
+];
+
 function groundShadow(): THREE.Mesh {
   const size = 256;
   const canvas = document.createElement('canvas');
@@ -472,6 +516,7 @@ export class BrickScene {
   private bricks = new THREE.Group();
   private terrain = new THREE.Group();
   private water = new THREE.Group();
+  private scenery = new THREE.Group();
   private actors = new THREE.Group();
   private walks = new Map<
     string,
@@ -551,7 +596,7 @@ export class BrickScene {
     studs.receiveShadow = true;
     studs.castShadow = true;
     this.scene.add(studs);
-    this.scene.add(this.terrain, this.water, this.bricks, this.ghost, this.actors);
+    this.scene.add(this.scenery, this.terrain, this.water, this.bricks, this.ghost, this.actors);
 
     this.listen();
     this.loop();
@@ -588,6 +633,30 @@ export class BrickScene {
       mesh.userData.brickId = b.id;
       this.terrain.add(mesh);
       this.landTop = Math.max(this.landTop, b.z + 1);
+    }
+    this.dirty = true;
+  }
+
+  /**
+   * Scenery around the plate, built from bricks so it belongs to the same world. It sits on a
+   * wide base outside the play area: nothing there can be touched, and the tall things stand
+   * on the far sides so they never hide the building spot.
+   */
+  setScenery(kind: SceneryKind | null) {
+    this.scenery.clear();
+    if (kind) {
+      const look = SCENERY[kind];
+      const base = new THREE.Mesh(new RoundedBoxGeometry(PLATE + 11, 0.5, PLATE + 11, 4, 0.2), plastic(look.ground, false));
+      base.position.y = -0.25;
+      base.receiveShadow = true;
+      this.scenery.add(base);
+      const place = (spots: [number, number][], props: Prop[]) =>
+        spots.forEach(([x, y], i) => {
+          for (const [dx, dy, z, w, d, color] of props[i % props.length]) this.scenery.add(makeBrick({ x: x + dx, y: y + dy, z, w, d, color }, 'solid'));
+        });
+      place(FAR_SPOTS, look.tall);
+      place(NEAR_SPOTS, look.low);
+      this.scenery.position.y = -0.42;
     }
     this.dirty = true;
   }

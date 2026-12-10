@@ -150,7 +150,7 @@ function PlayLevel({ id }: { id: string }) {
           onDone={finish}
         />
       ) : (
-        <ChoiceGame key={attempt} rounds={rounds} aloud={level.kind === 'listen' || level.kind === 'where'} onDone={(m) => finish(m)} />
+        <ChoiceGame key={attempt} rounds={rounds} aloud={level.kind === 'listen' || level.kind === 'where' || level.kind === 'word'} onDone={(m) => finish(m)} />
       )}
     </Screen>
   );

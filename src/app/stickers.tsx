@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { BrickView, Chunky, color, Header, Icon, Screen, space, Torki, type TorkiPose, Txt } from '@/design';
 import { getIsland } from '@/game/levels';
 import { PICTURES } from '@/game/pictures';
-import { stickers, type Sticker, useGame } from '@/game/progress';
+import { REAL_GOAL, stickers, type Sticker, useGame } from '@/game/progress';
 import type { StoryWorld } from '@/game/story';
 import { PictureThumb } from '@/game/ui/RainBits';
 import { useT } from '@/i18n';
@@ -22,6 +22,7 @@ function Art({ sticker }: { sticker: Sticker }) {
       </View>
     );
   }
+  if (sticker.kind === 'real') return <Torki pose="dance" size={104} />;
   const last = PICTURES.filter((p) => p.tier === sticker.tier).slice(-1)[0];
   return last ? <PictureThumb picture={last} cell={11} /> : null;
 }
@@ -32,7 +33,7 @@ export default function Stickers() {
   const stars = useGame((s) => s.stars);
   const list = stickers(stars);
   const name = (s: Sticker) =>
-    s.kind === 'island' ? t(`game.islands.${s.island}`) : s.kind === 'world' ? t(`game.story.worlds.${s.world}.title`) : t(`game.pictures.tier${s.tier}`);
+    s.kind === 'island' ? t(`game.islands.${s.island}`) : s.kind === 'world' ? t(`game.story.worlds.${s.world}.title`) : s.kind === 'real' ? t('game.real.title') : t(`game.pictures.tier${s.tier}`);
 
   return (
     <Screen header={<Header title={t('game.stickers.title') as string} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}>
@@ -63,7 +64,7 @@ export default function Stickers() {
               <View style={{ alignItems: 'center', gap: 2 }}>
                 <Icon name="lock" size={20} tint={color.inkFaint} />
                 <Txt variant="small" tint={color.inkSoft} center>
-                  {t(`game.stickers.${s.kind}`, { name: name(s) })}
+                  {t(`game.stickers.${s.kind}`, { name: name(s), count: REAL_GOAL })}
                 </Txt>
               </View>
             )}

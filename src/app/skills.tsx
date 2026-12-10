@@ -13,6 +13,8 @@ export default function Skills() {
   const stars = useGame((s) => s.stars);
   const quiet = useGame((s) => s.quiet);
   const setQuiet = useGame((s) => s.setQuiet);
+  const music = useGame((s) => s.music);
+  const setMusicOn = useGame((s) => s.setMusicOn);
   const reset = useGame((s) => s.reset);
 
   return (
@@ -24,6 +26,8 @@ export default function Skills() {
           <Txt tint={color.inkSoft}>{t('game.skills.intro')}</Txt>
         </View>
       </View>
+
+      <Button label={t('game.report.open')} icon="chart" size="lg" stretch onPress={() => router.push('/report' as Href)} testID="skills-report" />
 
       {skillSummary(stars).map(({ skill, won, total }) => {
         const kinds = CHOICE_KINDS.filter((k) => SKILL_OF[k] === skill);
@@ -86,6 +90,7 @@ export default function Skills() {
 
       <Chunky tone="card" faceStyle={{ padding: space.lg, gap: space.sm }}>
         <Toggle label={t('game.skills.sound') as string} value={!quiet} onChange={(on) => setQuiet(!on)} />
+        <Toggle label={t('game.skills.music') as string} value={music} onChange={setMusicOn} />
         <Txt variant="small" tint={color.inkSoft}>
           {t('game.skills.privacy')}
         </Txt>

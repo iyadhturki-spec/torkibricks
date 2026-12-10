@@ -6,7 +6,7 @@ const out = process.env.OUT || path.join(__dirname, 'shots');
 const base = process.env.BASE || 'http://localhost:4173';
 const lang = process.env.APP_LANG || 'en';
 const size = (process.env.SIZE || '900x900').split('x').map(Number);
-const kinds = (process.env.KINDS || 'takeaway,times,half,measure,shape,rotate,mirror,topview,missing,where,order').split(',');
+const kinds = (process.env.KINDS || 'takeaway,times,half,measure,shape,rotate,mirror,topview,missing,where,order,recall,word').split(',');
 
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

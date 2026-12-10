@@ -277,6 +277,17 @@ export default function IslandMap() {
         <Button label={t('game.weekly.play')} iconEnd="play" tone="warn" size="lg" onPress={() => router.push(`/play/${WEEKLY.id}` as Href)} testID="weekly-play" />
       </Chunky>
 
+      <Chunky tone="sky" depth="lg" round="xl" onPress={() => router.push('/real' as Href)} testID="map-real" faceStyle={{ padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+        <Torki pose="point" size={84} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="title" tint={color.white}>
+            {t('game.real.title')}
+          </Txt>
+          <Txt tint={color.white}>{t('game.real.body')}</Txt>
+        </View>
+        <Icon name="next" size={32} tint={color.white} />
+      </Chunky>
+
       <Chunky tone="warn" depth="lg" round="xl" onPress={() => router.push('/stickers' as Href)} testID="map-stickers" faceStyle={{ padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
         <Torki pose="thumb" size={84} />
         <View style={{ flex: 1 }}>

@@ -141,8 +141,8 @@ describe('School islands, practice and rewards', () => {
   const en = require('@/i18n/en').en;
   const ar = require('@/i18n/ar').ar;
 
-  it('opens all five islands with twelve levels each', () => {
-    expect(ISLANDS.filter((i) => !i.soon).map((i) => i.id)).toEqual(['space', 'ocean', 'desert', 'jungle', 'city']);
+  it('opens all six islands with twelve levels each', () => {
+    expect(ISLANDS.filter((i) => !i.soon).map((i) => i.id)).toEqual(['space', 'ocean', 'desert', 'jungle', 'city', 'snow']);
     for (const island of ISLANDS) expect(island.levels).toHaveLength(12);
   });
 
@@ -198,12 +198,54 @@ describe('School islands, practice and rewards', () => {
 
   it('gives a sticker only for a finished island, world or picture set', () => {
     expect(stickers({}).filter((s: { earned: boolean }) => s.earned)).toEqual([]);
-    expect(stickers({})).toHaveLength(13);
+    expect(stickers({})).toHaveLength(15);
+    const real = Object.fromEntries(['tower', 'stairs', 'tree', 'boat', 'camel'].map((id) => [`real-${id}`, 3]));
+    expect(stickers(real).find((s: { id: string }) => s.id === 'real').earned).toBe(true);
+    expect(stickers({ 'real-tower': 3 }).find((s: { id: string }) => s.id === 'real').earned).toBe(false);
     const desert = Object.fromEntries(ISLANDS.find((i) => i.id === 'desert')!.levels.map((l) => [l.id, 1]));
     expect(stickers(desert).filter((s: { earned: boolean }) => s.earned).map((s: { id: string }) => s.id)).toEqual(['island-desert']);
     const journey = { 'story-river': 3, 'story-cliff': 3 };
     expect(stickers(journey).some((s: { earned: boolean }) => s.earned)).toBe(false);
     expect(stickers({ ...journey, 'story-hill': 3 }).find((s: { id: string }) => s.id === 'world-journey').earned).toBe(true);
+  });
+
+  it('hides the picture in memory rounds and never offers two right answers', () => {
+    for (const tier of [1, 2, 3] as const) {
+      for (const round of makeRounds('recall', tier, `recall-${tier}`, 40)) {
+        expect(round.hideMs).toBeGreaterThan(1000);
+        expect(JSON.stringify(shape(round.options[round.answer]))).toBe(JSON.stringify(shape(round.show!)));
+      }
+    }
+  });
+
+  it('lists the real bricks a model needs', () => {
+    const { partsList, CHALLENGES } = require('@/domain/challenges');
+    const camel = CHALLENGES.find((c: { id: string }) => c.id === 'camel');
+    const parts = partsList(camel.bricks);
+    expect(parts.reduce((n: number, p: { count: number }) => n + p.count, 0)).toBe(camel.bricks.length);
+    expect(parts[0]).toEqual({ color: 'yellow', a: 2, b: 6, count: 1 });
+    expect(parts.find((p: { color: string; a: number; b: number }) => p.color === 'orange' && p.a === 1 && p.b === 2).count).toBe(4);
+  });
+
+  it('describes play without judging it', () => {
+    const { report, stageOf } = require('@/game/progress');
+    expect([stageOf(0, 10), stageOf(2, 10), stageOf(5, 10), stageOf(8, 10)]).toEqual(['none', 'started', 'growing', 'strong']);
+    const empty = report({});
+    expect(empty.won).toBe(0);
+    expect(empty.strongest).toEqual([]);
+    const some = report({ 'story-river': 3, 'story-cliff': 2 });
+    expect(some.won).toBe(2);
+    expect(some.stars).toBe(5);
+    expect(some.strongest).toEqual(['sequence']);
+    expect(some.next).not.toContain('sequence');
+  });
+
+  it('picks a natural voice in the right language', () => {
+    const { bestVoice } = require('@/game/speak');
+    const voices = [{ lang: 'en-GB', name: 'Daniel' }, { lang: 'en-US', name: 'Plain' }, { lang: 'en-US', name: 'Ava (Enhanced)' }, { lang: 'ar-SA', name: 'Majed' }];
+    expect(bestVoice(voices, 'en').name).toBe('Ava (Enhanced)');
+    expect(bestVoice(voices, 'ar').name).toBe('Majed');
+    expect(bestVoice([], 'ar')).toBeUndefined();
   });
 
   it('gives every skill something to win', () => {

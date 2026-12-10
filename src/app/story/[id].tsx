@@ -265,7 +265,7 @@ function StoryScene({ id }: { id: string }) {
           ) : null}
         </Chunky>
       )}
-      <Builder3D key={table} colors={scene.colors} sizes={scene.sizes} fixed={land} water={scene.water} actors={actors} blocked={blocked} walk={walk} onWalkDone={onWalkDone} onChange={setBuilt} locked={Boolean(walk)} height={440} />
+      <Builder3D key={table} scenery={scene.world} colors={scene.colors} sizes={scene.sizes} fixed={land} water={scene.water} actors={actors} blocked={blocked} walk={walk} onWalkDone={onWalkDone} onChange={setBuilt} locked={Boolean(walk)} height={440} />
     </Screen>
   );
 }

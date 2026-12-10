@@ -24,7 +24,10 @@ export type GameKind =
   | 'missing'
   | 'where'
   // Planning
-  | 'order';
+  | 'order'
+  // Memory and words
+  | 'recall'
+  | 'word';
 
 export const SKILL_OF: Record<GameKind, Skill> = {
   copy: 'spatial',
@@ -44,6 +47,8 @@ export const SKILL_OF: Record<GameKind, Skill> = {
   topview: 'spatial',
   missing: 'discrimination',
   order: 'sequence',
+  recall: 'memory',
+  word: 'language',
 };
 
 /** Difficulty step. 1 = guided, 2 = fewer hints, 3 = no hints. */
@@ -62,7 +67,7 @@ export interface LevelDef {
 
 export interface IslandDef {
   id: string;
-  tone: 'sky' | 'go' | 'warn' | 'grape' | 'stop';
+  tone: 'sky' | 'go' | 'warn' | 'grape' | 'stop' | 'ink';
   /** The big build that grows by one brick per level won. */
   build: Brick[];
   levels: LevelDef[];
@@ -86,6 +91,8 @@ export interface Round {
   /** Colour names in `params` that must be translated before use. */
   colorParams?: string[];
   show?: Visual;
+  /** For memory rounds: `show` is hidden after this long, and only then do the choices appear. */
+  hideMs?: number;
   options: Visual[];
   answer: number;
 }

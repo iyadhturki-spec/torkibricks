@@ -111,3 +111,84 @@ export const thud = () =>
     tone(c, t, 140, 55, 0.35, 0.4);
     noise(c, t, 0.12, 500, 0.6);
   });
+
+/* ---------- Background music ---------- */
+
+/**
+ * A calm tune made on the spot, like the other sounds: a slow broken chord on a soft sine voice
+ * with a quiet bass note under it. Four chords, eight notes each, so it never feels busy.
+ */
+const CHORDS: number[][] = [
+  [261.63, 329.63, 392.0, 523.25],
+  [220.0, 261.63, 329.63, 440.0],
+  [174.61, 220.0, 261.63, 349.23],
+  [196.0, 246.94, 293.66, 392.0],
+];
+const SHAPE = [0, 1, 2, 3, 2, 1, 2, 1];
+const BEAT = 0.42;
+let musicOn = false;
+let musicTimer: ReturnType<typeof setInterval> | null = null;
+let musicStep = 0;
+let musicAt = 0;
+let musicGain: GainNode | null = null;
+
+function musicNote(c: Ctx, out: GainNode, at: number, freq: number, length: number, gain: number, type: OscillatorType) {
+  const o = c.createOscillator();
+  o.type = type;
+  o.frequency.value = freq;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(gain, at + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  o.connect(g).connect(out);
+  o.start(at);
+  o.stop(at + length + 0.05);
+}
+
+function schedule() {
+  const c = ctx;
+  if (!c || !musicGain) return;
+  if (musicAt < c.currentTime) musicAt = c.currentTime + 0.05;
+  // Keep about a second of notes queued; the timer tops it up.
+  while (musicAt < c.currentTime + 1.2) {
+    const chord = CHORDS[Math.floor(musicStep / SHAPE.length) % CHORDS.length];
+    const i = musicStep % SHAPE.length;
+    musicNote(c, musicGain, musicAt, chord[SHAPE[i]] * 2, BEAT * 2.2, 0.5, 'sine');
+    if (i === 0) musicNote(c, musicGain, musicAt, chord[0] / 2, BEAT * 7, 0.6, 'triangle');
+    musicStep++;
+    musicAt += BEAT;
+  }
+}
+
+/** Whether music is wanted. It only really starts after the first touch, as browsers require. */
+export function setMusic(on: boolean) {
+  musicOn = on;
+  if (on) resumeMusic();
+  else pauseMusic();
+}
+export const isMusicOn = () => musicOn;
+
+export function pauseMusic() {
+  if (musicTimer) clearInterval(musicTimer);
+  musicTimer = null;
+  if (musicGain && ctx) musicGain.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
+}
+
+/** Call from a touch or click. Does nothing when music is switched off or already playing. */
+export function resumeMusic() {
+  if (!musicOn || musicTimer) return;
+  const c = audio();
+  if (!c) return;
+  try {
+    if (!musicGain) {
+      musicGain = c.createGain();
+      musicGain.gain.value = 0;
+      musicGain.connect(c.destination);
+    }
+    musicGain.gain.setTargetAtTime(0.05, c.currentTime, 0.6);
+    schedule();
+    musicTimer = setInterval(schedule, 400);
+  } catch {
+    // Music is a bonus.
+  }
+}

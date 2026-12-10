@@ -15,6 +15,7 @@ import { Platform } from 'react-native';
 import { color } from '@/design';
 import { deviceLanguage, i18n, initI18n } from '@/i18n';
 import { useGame } from '@/game/progress';
+import { pauseMusic, resumeMusic } from '@/game/sound';
 import { useApp } from '@/state';
 
 void SplashScreen.preventAutoHideAsync();
@@ -44,6 +45,19 @@ export default function RootLayout() {
       document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
     }
   }, [language]);
+
+  // Browsers only allow sound after a touch: the music starts with the first one, and rests when the app is hidden.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const start = () => resumeMusic();
+    const hide = () => (document.hidden ? pauseMusic() : undefined);
+    document.addEventListener('pointerdown', start);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      document.removeEventListener('pointerdown', start);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, []);
 
   const gameReady = useGame((s) => s.ready);
   const ready = fontsLoaded && hydrated && gameReady;

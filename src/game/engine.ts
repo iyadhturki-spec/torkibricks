@@ -456,6 +456,53 @@ function order(r: Rng, tier: Tier): Round {
   };
 }
 
+/* ---------- Memory and words ---------- */
+
+/** Look, it goes away, then pick what you saw: a small build, a row in order, a pattern on a plate. */
+function recall(r: Rng, tier: Tier): Round {
+  const [a, b, c] = r.shuffle(COLORS);
+  const base = { say: { key: 'game.say.recall' } };
+  if (tier === 1) {
+    const stack = (low: BrickColor, high: BrickColor) => bricks(brick(0, 0, 0, 2, 2, low), brick(0, 0, 1, 2, 2, high));
+    const right = stack(a, b);
+    return { ...base, show: right, hideMs: 3000, ...arrange(r, stack(a, b), [stack(b, a), stack(a, c)]) };
+  }
+  if (tier === 2) {
+    const row = (list: BrickColor[]) => bricks(...list.map((color, i) => brick(i * 2, 0, 0, 1, 2, color)));
+    return { ...base, show: row([a, b, c]), hideMs: 3000, ...arrange(r, row([a, b, c]), [row([b, a, c]), row([a, c, b])]) };
+  }
+  const spots = r.shuffle(Array.from({ length: 9 }, (_, i) => i));
+  const at = (list: number[]): TopCell[] => list.map((i, n) => ({ x: i % 3, y: Math.floor(i / 3), color: n % 2 ? b : a }));
+  const seen = spots.slice(0, 4);
+  // Each wrong answer moves one stud to an empty place.
+  const wrong = [0, 1].map((k) => at(seen.map((s, i) => (i === k + 1 ? spots[4 + k] : s))));
+  return { ...base, show: top(3, at(seen)), hideMs: 2500, ...arrange(r, top(3, at(seen)), wrong.map((w) => top(3, w))) };
+}
+
+/** Describing words: long and short, between, bottom and top. */
+function word(r: Rng, tier: Tier): Round {
+  const [a, b, c] = r.shuffle(COLORS);
+  if (tier === 1) {
+    const long = r.next() < 0.5;
+    const one = (w: number, color: BrickColor) => bricks(brick(0, 0, 0, w, 2, color));
+    return {
+      say: { key: long ? 'game.say.longBrick' : 'game.say.shortBrick', params: { a } },
+      colorParams: ['a'],
+      ...arrange(r, one(long ? 4 : 1, a), [one(long ? 1 : 4, a), one(long ? 4 : 1, b)]),
+    };
+  }
+  if (tier === 2) {
+    const row = (l: BrickColor, m: BrickColor, rr: BrickColor) => bricks(brick(0, 0, 0, 2, 2, l), brick(2, 0, 0, 2, 2, m), brick(4, 0, 0, 2, 2, rr));
+    return { say: { key: 'game.say.between', params: { a, b } }, colorParams: ['a', 'b'], ...arrange(r, row(b, a, b), [row(a, b, b), row(b, b, a), row(c, a, b)]) };
+  }
+  const tower = (low: BrickColor, mid: BrickColor, high: BrickColor) => bricks(brick(0, 0, 0, 2, 2, low), brick(0, 0, 1, 2, 2, mid), brick(0, 0, 2, 2, 2, high));
+  return {
+    say: { key: 'game.say.bottomTop', params: { a, b } },
+    colorParams: ['a', 'b'],
+    ...arrange(r, tower(a, c, b), [tower(b, c, a), tower(a, b, c), tower(c, a, b)]),
+  };
+}
+
 const GENERATORS: Partial<Record<GameKind, (r: Rng, tier: Tier) => Round>> = {
   odd,
   count,
@@ -472,6 +519,8 @@ const GENERATORS: Partial<Record<GameKind, (r: Rng, tier: Tier) => Round>> = {
   missing,
   where,
   order,
+  recall,
+  word,
 };
 
 /** The kinds played by tapping one of several pictures. */

@@ -252,6 +252,27 @@ export function sizeLabel(brick: Brick): string {
   return `${a}x${b}`;
 }
 
+export interface Part {
+  color: BrickColor;
+  /** Short side, long side, in studs. */
+  a: number;
+  b: number;
+  count: number;
+}
+
+/** The shopping list for a model or for one step: how many bricks of each colour and size, biggest first. */
+export function partsList(bricks: Brick[]): Part[] {
+  const parts: Part[] = [];
+  for (const brick of bricks) {
+    const a = Math.min(brick.w, brick.d);
+    const b = Math.max(brick.w, brick.d);
+    const same = parts.find((p) => p.color === brick.color && p.a === a && p.b === b);
+    if (same) same.count++;
+    else parts.push({ color: brick.color, a, b, count: 1 });
+  }
+  return parts.sort((p, q) => q.a * q.b - p.a * p.b || p.color.localeCompare(q.color));
+}
+
 /** Every brick must rest on the table or on another brick. Used by tests to vet new models. */
 export function unsupportedBricks(challenge: Challenge): Brick[] {
   const placed: Brick[] = [];

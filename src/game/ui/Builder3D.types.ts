@@ -13,6 +13,8 @@ export interface Builder3DProps {
   /** Story scenes: land that cannot be moved, open water, and the characters. */
   fixed?: Brick[];
   water?: { x: number; y: number }[];
+  /** Story scenes: the world whose scenery stands around the plate. */
+  scenery?: 'journey' | 'rescue' | 'jungle' | 'pond' | 'ice';
   actors?: { id: string; tint: BrickColor; x: number; y: number; layer: number; kind?: 'brickling' | 'fire' | 'car' | 'truck' | 'rock' | 'rope' | 'ice'; hat?: 'fire' | 'police' | 'gorilla' | 'monkey' | 'duck' | 'penguin' | 'torki'; sway?: number }[];
   /** Places where a character stands: no brick may be put on them. */
   blocked?: { x: number; y: number; layer: number }[];

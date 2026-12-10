@@ -270,6 +270,30 @@ export const STORY: StoryScene[] = [
     ],
   },
   {
+    // Both pond problems at once: the duck is up on her rock and the raft is tied on the far ledge.
+    id: 'reeds',
+    world: 'pond',
+    land: [
+      block('r1', 8, 0, 0, 4, 12, 'green'),
+      block('r2', 0, 0, 0, 4, 12, 'green'),
+      block('r3', 9, 0, 1, 3, 3, 'brown'),
+      block('r4', 9, 0, 2, 3, 3, 'green'),
+      block('r5', 0, 0, 1, 4, 5, 'brown'),
+      block('r6', 0, 0, 2, 4, 5, 'green'),
+    ],
+    water: strip(4, 7),
+    torki: { x: 10, y: 8 },
+    friend: { x: 1, y: 9 },
+    helper: { kind: 'duck', at: { x: 10, y: 1 } },
+    hazard: { kind: 'rope', cells: [{ x: 3, y: 4 }] },
+    reward: [block('rr', 4, 8, 0, 4, 2, 'brown')],
+    colors: ['red', 'orange', 'white'],
+    sizes: [
+      [1, 2],
+      [2, 2],
+    ],
+  },
+  {
     // Ice land. The friend is in the igloo behind a block of ice. The penguin slides until something stops him.
     id: 'slide',
     world: 'ice',
@@ -302,6 +326,22 @@ export const STORY: StoryScene[] = [
     friend: { x: 1, y: 3 },
     helper: { kind: 'penguin', at: { x: 9, y: 9 } },
     hazard: { kind: 'ice', cells: [{ x: 2, y: 3 }] },
+    colors: ['red', 'yellow', 'purple'],
+    sizes: [
+      [1, 1],
+      [1, 2],
+    ],
+  },
+  {
+    // An ice rock sits in the way of the easy slide: the penguin has to turn a corner first.
+    id: 'maze',
+    world: 'ice',
+    land: [block('m1', 0, 0, 0, 12, 12, 'white'), block('m2', 0, 5, 1, 3, 1, 'blue'), block('m3', 0, 7, 1, 3, 1, 'blue'), block('m4', 6, 6, 1, 1, 1, 'blue')],
+    water: [],
+    torki: { x: 10, y: 10 },
+    friend: { x: 1, y: 6 },
+    helper: { kind: 'penguin', at: { x: 8, y: 1 } },
+    hazard: { kind: 'ice', cells: [{ x: 2, y: 6 }] },
     colors: ['red', 'yellow', 'purple'],
     sizes: [
       [1, 1],

@@ -193,5 +193,27 @@ describe('Story scenes', () => {
       expect(way[way.length - 1]).toMatchObject({ x: 3, y: 3 });
       expect(findPath(scene, built, true)).not.toBeNull();
     });
+
+    it('rock and ledge: the duck needs a step down and a step up, not just one of them', () => {
+      const scene = getScene('reeds')!;
+      const down = { id: 'a', x: 8, y: 0, z: 1, w: 1, d: 2, color: 'red' as const };
+      const up = { id: 'b', x: 3, y: 5, z: 1, w: 1, d: 2, color: 'red' as const };
+      expect(helperPath(scene, [])).toBeNull();
+      expect(helperPath(scene, [down])).toBeNull();
+      expect(helperPath(scene, [up])).toBeNull();
+      expect(helperPath(scene, [down, up])).not.toBeNull();
+      expect(findPath(scene, [down, up], false)).toBeNull();
+      expect(findPath(scene, [down, up], true)).not.toBeNull();
+    });
+
+    it('the ice rock: no single brick anywhere is enough, two are', () => {
+      const scene = getScene('maze')!;
+      const at = (id: string, x: number, y: number) => ({ id, x, y, z: 1, w: 1, d: 1, color: 'red' as const });
+      expect(helperPath(scene, [])).toBeNull();
+      for (let x = 0; x < 12; x++) for (let y = 0; y < 12; y++) expect(helperPath(scene, [at('a', x, y)])).toBeNull();
+      const two = [at('a', 2, 1), at('b', 3, 7)];
+      expect(helperPath(scene, two)).not.toBeNull();
+      expect(findPath(scene, two, true)).not.toBeNull();
+    });
   });
 });

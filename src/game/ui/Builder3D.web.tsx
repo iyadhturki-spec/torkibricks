@@ -25,7 +25,7 @@ function Arrow({ turn }: { turn: number }) {
 }
 
 /** The 3D building table with its controls: choose a piece, turn it, tap where it goes. */
-export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked }: Builder3DProps) {
+export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery }: Builder3DProps) {
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<BrickScene | null>(null);
@@ -171,6 +171,9 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   useEffect(() => {
     sceneRef.current?.setWater(water ?? []);
   }, [water]);
+  useEffect(() => {
+    sceneRef.current?.setScenery(scenery ?? null);
+  }, [scenery]);
   useEffect(() => {
     sceneRef.current?.setActors(actors ?? []);
   }, [actors]);

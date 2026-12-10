@@ -180,6 +180,39 @@ export const ISLANDS: IslandDef[] = [
       ['copy', 3, 'bridge'],
     ]),
   },
+  {
+    // Memory and words: look and remember, listen and find.
+    id: 'snow',
+    tone: 'ink',
+    build: build('snow', [
+      [0, 0, 0, 2, 2, 'white'],
+      [2, 0, 0, 2, 2, 'black'],
+      [4, 0, 0, 2, 2, 'white'],
+      [0, 0, 1, 3, 2, 'white'],
+      [3, 0, 1, 3, 2, 'white'],
+      [1, 0, 2, 4, 2, 'white'],
+      [2, 0, 3, 2, 2, 'white'],
+      [2, 0, 4, 1, 1, 'red'],
+      [8, 0, 0, 2, 2, 'black'],
+      [8, 0, 1, 2, 2, 'white'],
+      [8, 0, 2, 2, 2, 'black'],
+      [8, 0, 3, 1, 1, 'orange'],
+    ]),
+    levels: path('snow', [
+      ['recall', 1],
+      ['word', 1],
+      ['flash', 1, 'pyramid'],
+      ['listen', 2],
+      ['recall', 2],
+      ['flash', 2, 'boat'],
+      ['word', 2],
+      ['listen', 3],
+      ['recall', 3],
+      ['flash', 2, 'penguin'],
+      ['word', 3],
+      ['flash', 3, 'rocket'],
+    ]),
+  },
 ];
 
 export const LEVELS: LevelDef[] = ISLANDS.flatMap((i) => i.levels);

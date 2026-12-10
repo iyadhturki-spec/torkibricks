@@ -37,9 +37,12 @@ Always say "bricks".
   penguin and igloo), nature, space, sea, desert, city.
 - Look: chunky, rounded, glossy, bright, calm backgrounds. Inspired by the polish of the best
   console games for children, never copied. Use `src/design` tokens; no emoji as art, no stock icons.
-- Modes today: five islands of mini-games (60 levels), story worlds in 3D (13 scenes), Brick Rain
-  pictures (14 plus the child's own), free build, weekly timed challenge, sticker book, practice of
-  any game at any step from the grown-ups page.
+- Modes today: six islands of mini-games (72 levels, 19 game types), story worlds in 3D with scenery
+  (15 scenes), Brick Rain pictures (14 plus the child's own), free build, weekly timed challenge,
+  real-bricks mode (parts list and step-by-step sheet for 15 models to build on the table),
+  sticker book, parent play report, practice of any game at any step from the grown-ups page.
+- Real and virtual bricks belong together: every model in the app must be buildable with ordinary
+  bricks, and the app should keep sending the child back to the table (hands challenges, real builds).
 
 ## Rules that do not bend
 - Children's privacy: no adverts, no analytics, no account, no photos; everything stays on the device.
@@ -56,5 +59,5 @@ test, publish the preview, push, and write two plain sentences for the owner abo
 
 ## Not done yet
 Native 3D (the 3D table runs on the web build only), store builds with EAS, real purchases, spoken
-audio recorded by a person (today the device voice reads the questions), background music, more
-story scenes per world, world scenery, a parent report that can be shared with a therapist or teacher.
+audio recorded by a person (today the device voice reads the questions), a photo check of real builds
+(only if it can stay on the device), more story scenes, more real-brick models.
