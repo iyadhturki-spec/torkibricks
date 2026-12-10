@@ -1,23 +1,22 @@
 import { View } from 'react-native';
 
-import { Brickling, color, space, Txt } from '@/design';
 import { useT } from '@/i18n';
 
+import { useGame } from '../progress';
 import type { Builder3DProps } from './Builder3D.types';
+import Builder3DDom from './Builder3DDom';
 
 /**
- * Phones and tablets draw the 3D table through expo-gl, which arrives with the first store
- * build. Until then this placeholder keeps the native app compiling; the browser version is
- * in Builder3D.web.tsx and shares the same scene and rules.
+ * Phones and tablets: the 3D table runs in a web view (see Builder3DDom), so it is the same
+ * table as in the browser. The browser itself uses Builder3D.web.tsx directly.
  */
-export function Builder3D({ height = 360 }: Builder3DProps) {
-  const { t } = useT();
+export function Builder3D({ height = 380, ...props }: Builder3DProps) {
+  const { language } = useT();
+  const quiet = useGame((s) => s.quiet);
   return (
-    <View style={{ height, alignItems: 'center', justifyContent: 'center', gap: space.md }}>
-      <Brickling tint="blue" size={72} mood="calm" />
-      <Txt center tint={color.inkSoft}>
-        {t('game.b3d.noView')}
-      </Txt>
+    // Room for the table and the controls under it; the web view then grows to fit its content.
+    <View style={{ minHeight: height + 240 }}>
+      <Builder3DDom {...props} height={height} language={language} quiet={quiet} dom={{ matchContents: true, style: { backgroundColor: 'transparent' } }} />
     </View>
   );
 }

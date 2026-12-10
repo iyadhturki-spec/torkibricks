@@ -1,0 +1,27 @@
+# Makes an Android test app (an .apk file) that can be installed on a phone or tablet.
+# Start it by hand: GitHub > Actions > "Android test build" > Run workflow.
+# It needs one secret in the repository settings: EXPO_TOKEN (from expo.dev > Account settings > Access tokens).
+name: Android test build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - run: npm test
+      # Links this folder to the project on the Expo account (creates it the first time).
+      - run: eas init --force --non-interactive
+      # The build runs on Expo's computers; the link to the finished .apk appears on expo.dev under Builds.
+      - run: eas build --platform android --profile preview --non-interactive --no-wait

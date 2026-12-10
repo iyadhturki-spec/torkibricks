@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, Share, View } from 'react-native';
 
 import { Button, Chunky, color, Header, Screen, space, Torki, Txt } from '@/design';
 import { report, type Stage, stickers, useGame } from '@/game/progress';
@@ -47,6 +47,15 @@ export default function Report() {
     }
   };
   const copy = async () => {
+    if (Platform.OS !== 'web') {
+      // On a phone or tablet: the system share sheet (mail, messages, save to files).
+      try {
+        await Share.share({ message: asText });
+      } catch {
+        // The grown-up closed the sheet.
+      }
+      return;
+    }
     try {
       await (globalThis as { navigator?: Navigator }).navigator?.clipboard?.writeText(asText);
       setCopied(true);
@@ -110,8 +119,13 @@ export default function Report() {
       </Chunky>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'center' }}>
-        <Button label={t('game.report.print')} icon="chart" onPress={print} testID="report-print" />
-        <Button label={copied ? t('game.report.copied') : t('game.report.copy')} tone="card" onPress={copy} testID="report-copy" />
+        {Platform.OS === 'web' ? <Button label={t('game.report.print')} icon="chart" onPress={print} testID="report-print" /> : null}
+        <Button
+          label={Platform.OS !== 'web' ? t('game.report.share') : copied ? t('game.report.copied') : t('game.report.copy')}
+          tone={Platform.OS === 'web' ? 'card' : 'go'}
+          onPress={copy}
+          testID="report-copy"
+        />
       </View>
     </Screen>
   );

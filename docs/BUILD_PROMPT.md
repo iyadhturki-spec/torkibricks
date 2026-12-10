@@ -58,6 +58,7 @@ few levels, (3) polish a parent would notice in the first minute, (4) new modes.
 test, publish the preview, push, and write two plain sentences for the owner about what changed.
 
 ## Not done yet
-Native 3D (the 3D table runs on the web build only), store builds with EAS, real purchases, spoken
-audio recorded by a person (today the device voice reads the questions), a photo check of real builds
-(only if it can stay on the device), more story scenes, more real-brick models.
+A first run on a real Android device (see docs/TEST_BUILD.md; the 3D table runs in a web view through
+`src/game/ui/Builder3DDom.tsx`), iPhone and iPad builds, store listing, real purchases, spoken audio
+recorded by a person (today the device voice reads the questions), a photo check of real builds (only
+if it can stay on the device), more story scenes, more real-brick models.

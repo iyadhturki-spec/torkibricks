@@ -10,7 +10,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { color } from '@/design';
 import { deviceLanguage, i18n, initI18n } from '@/i18n';
@@ -48,7 +48,12 @@ export default function RootLayout() {
 
   // Browsers only allow sound after a touch: the music starts with the first one, and rests when the app is hidden.
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    if (Platform.OS !== 'web') {
+      // Installed app: the music rests while the app is in the background.
+      const watch = AppState.addEventListener('change', (state) => (state === 'active' ? resumeMusic() : pauseMusic()));
+      return () => watch.remove();
+    }
+    if (typeof document === 'undefined') return;
     const start = () => resumeMusic();
     const hide = () => (document.hidden ? pauseMusic() : undefined);
     document.addEventListener('pointerdown', start);

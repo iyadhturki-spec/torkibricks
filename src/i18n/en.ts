@@ -657,6 +657,7 @@ export const en = {
       print: 'Print or save as PDF',
       copy: 'Copy as text',
       copied: 'Copied',
+      share: 'Share the report',
       app: 'TorkiBricks play report',
     },
   },
