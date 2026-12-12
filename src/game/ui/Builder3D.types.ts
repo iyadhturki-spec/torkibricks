@@ -9,6 +9,25 @@ export interface Builder3DProps {
   kinds?: PieceKind[];
   /** Studs along each side of the table. Left out: the small table, 12. A bigger table can be travelled: slide, zoom, home, little map. */
   size?: number;
+  /** Night: low blue light, and the see-through yellow pieces glow. */
+  night?: boolean;
+  /** Show a camera button that saves a picture of the table to the device, under this file name. */
+  photo?: string;
+  /** Painted ground to draw flat on the table. */
+  ground?: { x: number; y: number; layer: number; color: BrickColor }[];
+  /**
+   * Other things a touch on the table can do, each shown as a button beside Add and Move.
+   * While one is chosen, a touch calls `onSpot` with the stud and the chosen option instead of building.
+   */
+  extras?: {
+    id: string;
+    label: string;
+    hint: string;
+    /** A finger dragged over the table keeps calling `onSpot`. */
+    drag?: boolean;
+    options?: { id: string; label: string; swatch?: string }[];
+    onSpot: (cell: { x: number; y: number }, option?: string) => void;
+  }[];
   initial?: Brick[];
   onChange?: (bricks: Brick[]) => void;
   /** Lock the table, e.g. while a goal is being shown. */

@@ -26,14 +26,16 @@ function Arrow({ turn }: { turn: number }) {
 }
 
 /** The 3D building table with its controls: choose a piece, turn it, tap where it goes. */
-export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, limit, kinds, size = PLATE }: Builder3DProps) {
+export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, limit, kinds, size = PLATE, night, photo, ground, extras }: Builder3DProps) {
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<BrickScene | null>(null);
   const [failed, setFailed] = useState(false);
   const [bricks, setBricks] = useState<Brick[]>(initial ?? []);
   const [past, setPast] = useState<Brick[][]>([]);
-  const [mode, setMode] = useState<'add' | 'move'>(sizes.length > 0 ? 'add' : 'move');
+  const [mode, setMode] = useState<string>(sizes.length > 0 ? 'add' : 'move');
+  const extra = extras?.find((e) => e.id === mode);
+  const [option, setOption] = useState<Record<string, string>>({});
   const canAdd = sizes.length > 0;
   const started = useRef((initial ?? []).length);
   const [piece, setPiece] = useState<Piece>({ color: colors[0], w: sizes[0]?.[1] ?? 2, d: sizes[0]?.[0] ?? 2 });
@@ -45,8 +47,9 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
 
   // The scene's event handlers must always see the latest state.
   const land = fixed ?? NO_LAND;
-  const live = useRef({ bricks, mode, piece, picked, locked, land, blocked, limit });
-  live.current = { bricks, mode, piece, picked, locked, land, blocked, limit };
+  const chosen = extra ? (option[extra.id] ?? extra.options?.[0]?.id) : undefined;
+  const live = useRef({ bricks, mode, piece, picked, locked, land, blocked, limit, extra, chosen });
+  live.current = { bricks, mode, piece, picked, locked, land, blocked, limit, extra, chosen };
   /** A brick may not land on a character: not on his feet, not on his head. */
   const clear = useCallback((spot: Omit<Brick, 'id'>, ignoreId?: string) => {
     // A character needs his own cell free, two bricks high.
@@ -118,7 +121,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       },
       onHover: (hit: Pointed | null) => {
         const s = live.current;
-        if (s.locked || !hit) return scene.setGhost(null);
+        if (s.locked || !hit || s.extra) return scene.setGhost(null);
         if (s.mode === 'add') return scene.setGhost(landing([...s.land, ...s.bricks], s.piece, hit, undefined, size));
         const b = s.bricks.find((x) => x.id === s.picked);
         scene.setGhost(b && hit.brickId !== b.id ? landing([...s.land, ...s.bricks], b, hit, b.id, size) : null);
@@ -127,6 +130,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       onTap: (tapped: Pointed | null) => {
         const s = live.current;
         if (s.locked || !tapped) return;
+        if (s.extra) return s.extra.onSpot({ x: Math.max(0, Math.min(size - 1, Math.floor(tapped.x))), y: Math.max(0, Math.min(size - 1, Math.floor(tapped.y))) }, s.chosen);
         // Land is something to build on, never something to pick up.
         const hit = isLand(tapped.brickId) ? { ...tapped, brickId: undefined } : tapped;
         if (s.mode === 'add') {
@@ -183,6 +187,33 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     sceneRef.current?.setWater(water ?? []);
   }, [water]);
   useEffect(() => {
+    sceneRef.current?.setGround(ground ?? []);
+  }, [ground]);
+  useEffect(() => {
+    sceneRef.current?.setNight(Boolean(night));
+  }, [night]);
+  const paints = Boolean(extra?.drag);
+  useEffect(() => {
+    sceneRef.current?.setPainting(paints);
+    if (extra) {
+      sceneRef.current?.setGhost(null);
+      setPicked(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paints, extra?.id]);
+  const takePhoto = () => {
+    const url = sceneRef.current?.snapshot();
+    if (!url || !photo) return;
+    // The picture goes straight to this device's own downloads. Nothing is sent anywhere.
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = photo;
+    link.click();
+    click();
+  };
+  // Inside the phone app the table lives in a web view, which cannot save a file this way.
+  const canPhoto = Boolean(photo) && !(globalThis as { ReactNativeWebView?: unknown }).ReactNativeWebView;
+  useEffect(() => {
     sceneRef.current?.setScenery(scenery ?? null);
   }, [scenery]);
   useEffect(() => {
@@ -213,6 +244,10 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     const cell = canvas.width / size;
     g.fillStyle = '#63C79A';
     g.fillRect(0, 0, canvas.width, canvas.height);
+    for (const c of ground ?? []) {
+      g.fillStyle = brickColors[c.color].top;
+      g.fillRect(c.x * cell, c.y * cell, cell, cell);
+    }
     // Seen from straight above: the lowest pieces first, so the top ones show.
     for (const b of [...land, ...bricks].sort((a, c) => a.z - c.z)) {
       g.fillStyle = brickColors[b.color].top;
@@ -231,7 +266,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     g.beginPath();
     g.arc(view.x * cell, view.y * cell, 9, 0, Math.PI * 2);
     g.stroke();
-  }, [bricks, land, water, view, size, big]);
+  }, [bricks, land, water, ground, view, size, big]);
   const goTo = (e: { clientX: number; clientY: number; currentTarget: HTMLCanvasElement; buttons?: number; type: string }) => {
     if (e.type === 'pointermove' && !e.buttons) return;
     const r = e.currentTarget.getBoundingClientRect();
@@ -281,11 +316,11 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   };
   const swatch = colors.length > 12 ? 40 : 52;
   const sameSize = (s: [number, number]) => Math.min(piece.w, piece.d) === s[0] && Math.max(piece.w, piece.d) === s[1];
-  const hint = note === 'smooth' ? t('game.b3d.smooth') : note === 'limit' ? t('game.b3d.limit') : note === 'busy' ? t('game.b3d.busy') : note === 'stuck' ? t('game.b3d.stuck') : mode === 'add' ? t('game.b3d.addHint') : pickedBrick ? t('game.b3d.moveHint2') : t('game.b3d.moveHint');
+  const hint = note === 'smooth' ? t('game.b3d.smooth') : note === 'limit' ? t('game.b3d.limit') : note === 'busy' ? t('game.b3d.busy') : note === 'stuck' ? t('game.b3d.stuck') : extra ? extra.hint : mode === 'add' ? t('game.b3d.addHint') : pickedBrick ? t('game.b3d.moveHint2') : t('game.b3d.moveHint');
 
   return (
     <View style={{ gap: space.md }}>
-      <View style={{ height, borderRadius: radius.lg, overflow: 'hidden', direction: 'ltr', backgroundImage: 'radial-gradient(120% 90% at 50% 20%, #F4FBFF 0%, #D6ECFB 55%, #BCDDF5 100%)' } as never}>
+      <View style={{ height, borderRadius: radius.lg, overflow: 'hidden', direction: 'ltr', backgroundImage: 'radial-gradient(120% 90% at 50% 20%, #F4FBFF 0%, #D6ECFB 55%, #BCDDF5 100%)', ...(night ? { backgroundImage: 'radial-gradient(120% 90% at 50% 20%, #3B4A8C 0%, #232B5C 55%, #141937 100%)' } : {}) } as never}>
         {failed ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg }}>
             <Txt center tint={color.inkSoft}>
@@ -307,6 +342,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
               <IconButton icon="plus" label={t('game.b3d.nearer')} onPress={() => sceneRef.current?.nearer(true)} testID="b3d-nearer" />
               <IconButton icon="minus" label={t('game.b3d.further')} onPress={() => sceneRef.current?.nearer(false)} testID="b3d-further" />
               <IconButton icon="home" label={t('game.b3d.home')} onPress={() => sceneRef.current?.home()} testID="b3d-home" />
+              {canPhoto ? <IconButton icon="camera" label={t('game.b3d.photo')} onPress={takePhoto} testID="b3d-photo" /> : null}
             </View>
             <View style={{ position: 'absolute', left: space.sm, bottom: space.sm, borderRadius: 14, borderWidth: 3, borderColor: color.white, overflow: 'hidden' }}>
               {createElement('canvas', {
@@ -366,11 +402,33 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', opacity: locked ? 0.35 : 1 }}>
         {canAdd ? <Button label={t('game.b3d.add')} icon="plus" tone={mode === 'add' ? 'ink' : 'card'} onPress={() => { setMode('add'); setNote(null); }} testID="b3d-add" /> : null}
         <Button label={t('game.b3d.move')} tone={mode === 'move' ? 'ink' : 'card'} onPress={() => { setMode('move'); setNote(null); }} testID="b3d-move" />
+        {(extras ?? []).map((e) => (
+          <Button key={e.id} label={e.label} tone={mode === e.id ? 'ink' : 'card'} onPress={() => { setMode(e.id); setNote(null); }} testID={`b3d-extra-${e.id}`} />
+        ))}
         <Button label={t('game.b3d.turn')} icon="swap" tone="card" onPress={turnPiece} testID="b3d-turn" />
         <Button label={t('game.b3d.remove')} icon="trash" tone="card" disabled={!pickedBrick} onPress={remove} testID="b3d-remove" />
         <Button label={t('common.undo')} icon="undo" tone="card" disabled={past.length === 0} onPress={undo} testID="b3d-undo" />
       </View>
 
+      {extra?.options ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' }}>
+          {extra.options.map((o) => (
+            <Chunky
+              key={o.id}
+              tone={chosen === o.id ? 'ink' : 'card'}
+              onPress={() => setOption({ ...option, [extra.id]: o.id })}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: chosen === o.id }}
+              testID={`b3d-option-${o.id}`}
+              faceStyle={{ paddingVertical: 8, paddingHorizontal: 12, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+              {o.swatch ? <View style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: o.swatch, borderWidth: 2, borderColor: color.line }} /> : null}
+              <Txt variant="label" tint={chosen === o.id ? color.white : color.ink}>
+                {o.label}
+              </Txt>
+            </Chunky>
+          ))}
+        </View>
+      ) : null}
       {mode === 'add' ? (
         <View style={{ gap: space.sm, opacity: locked ? 0.35 : 1 }}>
           {kinds && kinds.length > 1 ? (

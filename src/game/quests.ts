@@ -248,7 +248,7 @@ export const getQuest = (id: string) => QUESTS.find((q) => q.id === id);
 
 /** The child's own worlds: four big lands to build on, each kept as it was left. */
 export interface WorldLand {
-  id: 'meadow' | 'lake' | 'hills' | 'snow';
+  id: 'meadow' | 'lake' | 'hills' | 'snow' | 'town' | 'island';
   scenery: StoryWorld;
   /** Studs along each side of the table. */
   size: number;
@@ -263,6 +263,10 @@ export const LANDS: WorldLand[] = [
   // Hills in three steps on the far side, a river, and a flat bank on the near side.
   { id: 'hills', scenery: 'jungle', size: W, land: [block('h1', 0, 0, 0, 13, W, 'green'), block('h2', 0, 0, 1, 8, W, 'brown'), block('h3', 0, 0, 2, 5, 18, 'green'), block('h4', 20, 0, 0, 12, W, 'green')], water: area(13, 19, 0, W - 1) },
   { id: 'snow', scenery: 'ice', size: W, land: [block('n1', 0, 0, 0, W, W, 'white'), block('n2', 0, 0, 1, 8, 8, 'blue'), block('n3', 0, 0, 2, 5, 5, 'white')], water: [] },
+  // An empty place beside the rescue town, for streets and houses.
+  { id: 'town', scenery: 'rescue', size: W, land: [], water: [] },
+  // Sea all around, and one island in the middle to build out from.
+  { id: 'island', scenery: 'pond', size: W, land: [block('i1', 8, 8, 0, 16, 16, 'sand'), block('i2', 11, 11, 1, 10, 10, 'green')], water: area(0, W - 1, 0, W - 1).filter((s) => s.x < 8 || s.x > 23 || s.y < 8 || s.y > 23) },
 ];
 /**
  * A build from the small table, moved to the middle of the big one. Only where the ground there is

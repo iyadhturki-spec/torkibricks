@@ -8,7 +8,7 @@ import { LANDS, QUESTS, worldFriends } from '@/game/quests';
 import { Stars } from '@/game/ui/Stars';
 import { useT } from '@/i18n';
 
-const LAND_TONE = { meadow: 'go', lake: 'sky', hills: 'grape', snow: 'ink' } as const;
+const LAND_TONE = { meadow: 'go', lake: 'sky', hills: 'grape', snow: 'ink', town: 'stop', island: 'warn' } as const;
 
 /** The creative corner: four lands of the child's own, and quests that ask for a form, not for a copy. */
 export default function Worlds() {
@@ -30,10 +30,10 @@ export default function Worlds() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
         {LANDS.map((land) => (
           <Chunky key={land.id} tone={LAND_TONE[land.id]} depth="lg" round="xl" onPress={() => router.push(`/world/${land.id}` as Href)} testID={`world-${land.id}`} style={{ flexGrow: 1, flexBasis: 160 }} faceStyle={{ padding: space.lg, alignItems: 'center', gap: space.sm, minHeight: 120, justifyContent: 'center' }}>
-            <Txt variant="title" tint={color.white} center>
+            <Txt variant="title" tint={land.id === 'island' ? color.ink : color.white} center>
               {t(`game.world.lands.${land.id}`)}
             </Txt>
-            <Icon name="next" size={28} tint={color.white} />
+            <Icon name="next" size={28} tint={land.id === 'island' ? color.ink : color.white} />
           </Chunky>
         ))}
       </View>

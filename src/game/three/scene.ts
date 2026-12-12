@@ -233,6 +233,7 @@ function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked', lite = fals
   }
   group.position.set(shape.x + w / 2 - PLATE / 2, shape.z * UNIT_H, shape.y + d / 2 - PLATE / 2);
   group.userData.restY = shape.z * UNIT_H;
+  group.userData.top = shape.z * UNIT_H + high;
   return group;
 }
 
@@ -285,6 +286,7 @@ function stamped(list: (Shape & { id?: string })[], lite: boolean, shadows: bool
   const m = new THREE.Matrix4();
   for (const group of groups.values()) {
     const ids = group.map((b) => b.id);
+    const tops = group.map((b) => topOf(b) * UNIT_H);
     for (const part of stampOf(group[0], lite)) {
       const mesh = new THREE.InstancedMesh(part.geo, part.material, group.length);
       group.forEach((b, i) => {
@@ -294,6 +296,7 @@ function stamped(list: (Shape & { id?: string })[], lite: boolean, shadows: bool
       mesh.castShadow = shadows;
       mesh.receiveShadow = true;
       mesh.userData.ids = ids;
+      mesh.userData.tops = tops;
       mesh.computeBoundingSphere();
       out.push(mesh);
     }
@@ -737,6 +740,8 @@ const waterMaterial = new THREE.MeshPhysicalMaterial({
   opacity: 0.88,
 });
 const waterGeo = new THREE.BoxGeometry(1.001, 0.34, 1.001);
+const groundGeo = new THREE.BoxGeometry(1.001, 0.25, 1.001);
+const groundMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
 
 export class BrickScene {
   private renderer: THREE.WebGLRenderer;
@@ -748,6 +753,10 @@ export class BrickScene {
   private bricks = new THREE.Group();
   /** All the other pieces: drawn in batches, one mesh per shape and colour. */
   private batch = new THREE.Group();
+  private ground = new THREE.Group();
+  private sky!: THREE.HemisphereLight;
+  private sun!: THREE.DirectionalLight;
+  private painting = false;
   private focus = new THREE.Vector2(0, 0);
   private home0 = 23;
   private terrain = new THREE.Group();
@@ -806,8 +815,10 @@ export class BrickScene {
     this.scene.environmentIntensity = 0.3;
     pmrem.dispose();
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xf3e6cf, 0.9));
+    this.sky = new THREE.HemisphereLight(0xffffff, 0xf3e6cf, 0.9);
+    this.scene.add(this.sky);
     const sun = new THREE.DirectionalLight(0xfff4e0, 2.3);
+    this.sun = sun;
     sun.position.set(-10, 24, 13);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -841,7 +852,7 @@ export class BrickScene {
     this.scene.add(studs);
     // Pieces are placed as on the small table; the whole lot is slid so the corners meet on a bigger one.
     this.world.position.set(-(size - PLATE) / 2, 0, -(size - PLATE) / 2);
-    this.world.add(this.scenery, this.terrain, this.water, this.batch, this.bricks, this.ghost, this.actors, this.sparks);
+    this.world.add(this.scenery, this.terrain, this.ground, this.water, this.batch, this.bricks, this.ghost, this.actors, this.sparks);
     this.scene.add(this.world);
     if (big) {
       // A big world opens close to its middle; the child travels from there.
@@ -920,6 +931,49 @@ export class BrickScene {
       this.scenery.position.y = -0.42;
     }
     this.dirty = true;
+  }
+
+  /** Studs of ground painted in a colour: sand, snow, road. Drawn flat, covering the studs. */
+  setGround(cells: { x: number; y: number; layer: number; color: keyof typeof brickColors }[]) {
+    clearStamped(this.ground);
+    if (cells.length > 0) {
+      const mesh = new THREE.InstancedMesh(groundGeo, groundMaterial, cells.length);
+      const m = new THREE.Matrix4();
+      const tint = new THREE.Color();
+      cells.forEach((c, i) => {
+        m.setPosition(c.x + 0.5 - PLATE / 2, c.layer * UNIT_H + 0.12, c.y + 0.5 - PLATE / 2);
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, tint.set(brickColors[c.color].top));
+      });
+      mesh.receiveShadow = true;
+      this.ground.add(mesh);
+    }
+    this.dirty = true;
+  }
+
+  /** While painting, a finger dragged over the table paints instead of turning it. */
+  setPainting(on: boolean) {
+    this.painting = on;
+  }
+
+  /** Day or night: at night the light is low and blue, and the see-through yellow pieces glow like lamps. */
+  setNight(on: boolean) {
+    this.sun.intensity = on ? 0.5 : 2.3;
+    this.sun.color.set(on ? 0x9fb4ff : 0xfff4e0);
+    this.sky.intensity = on ? 0.32 : 0.9;
+    this.sky.color.set(on ? 0x7f8fd9 : 0xffffff);
+    this.scene.environmentIntensity = on ? 0.08 : 0.3;
+    const lamp = plastic(brickColors.clearYellow.top, false, true) as THREE.MeshPhysicalMaterial;
+    lamp.emissive.set(on ? 0xffd75a : 0x000000);
+    lamp.emissiveIntensity = on ? 1.4 : 0;
+    this.dirty = true;
+  }
+
+  /** A picture of the table as it looks now, as a PNG. */
+  snapshot(): string {
+    this.placeCamera();
+    this.renderer.render(this.scene, this.camera);
+    return this.canvas.toDataURL('image/png');
   }
 
   setWater(cells: { x: number; y: number }[]) {
@@ -1036,6 +1090,7 @@ export class BrickScene {
   }
 
   dispose() {
+    this.setNight(false);
     this.disposed = true;
     cancelAnimationFrame(this.frame);
     this.cleanup.forEach((fn) => fn());
@@ -1166,7 +1221,11 @@ export class BrickScene {
     const p = hit.point.clone();
     // On the side of a brick, step just outside it so the new piece lands beside it.
     const normal = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld);
-    const side = Boolean(normal && Math.abs(normal.y) < 0.5);
+    // The wall of a stud is part of the top: a finger on a stud means "on this piece", not "beside it".
+    let top = (hit.object.userData.tops as number[] | undefined)?.[hit.instanceId ?? -1];
+    for (let o: THREE.Object3D | null = hit.object; top === undefined && o; o = o.parent) top = o.userData.top as number | undefined;
+    const onStud = top !== undefined && hit.point.y > top - 0.03;
+    const side = Boolean(normal && Math.abs(normal.y) < 0.5) && !onStud;
     if (normal && side) p.addScaledVector(normal, 0.5);
     return {
       side,
@@ -1189,7 +1248,7 @@ export class BrickScene {
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.pointers.size === 1) {
         this.dragStart = { x: e.clientX, y: e.clientY, moved: false };
-        const under = e.button === 0 && !e.shiftKey ? this.pick(e.clientX, e.clientY)?.brickId : undefined;
+        const under = e.button === 0 && !e.shiftKey && !this.painting ? this.pick(e.clientX, e.clientY)?.brickId : undefined;
         this.dragging = under && this.events.canDrag?.(under) ? { id: under, active: false } : null;
       }
       if (this.pointers.size === 2) {
@@ -1225,6 +1284,10 @@ export class BrickScene {
         // A finger on a loose brick carries the brick; anywhere else it turns the table.
         this.dragging.active = true;
         this.events.onDragMove?.(this.dragging.id, this.pick(e.clientX, e.clientY, this.dragging.id));
+        return;
+      }
+      if (start.moved && this.painting && !this.dragging) {
+        this.events.onTap?.(this.pick(e.clientX, e.clientY));
         return;
       }
       if (start.moved && (e.shiftKey || e.buttons === 2 || e.buttons === 4)) {
