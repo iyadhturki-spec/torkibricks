@@ -11,9 +11,9 @@ for i, f in enumerate(sorted(os.listdir(js_dir))):
 fonts = {}
 for root, _, files in os.walk(os.path.join(src, 'assets')):
     for f in files:
-        if f.endswith('.ttf') or f.endswith('.m4a'):
+        if f.endswith('.ttf') or f.endswith('.mp3'):
             # Fonts and music are loaded by address: copy them and point the code at the copy.
-            kind, ext = ('fonts', '.ttf') if f.endswith('.ttf') else ('audio', '.m4a')
+            kind, ext = ('fonts', '.ttf') if f.endswith('.ttf') else ('audio', '.mp3')
             os.makedirs(os.path.join(out, kind), exist_ok=True)
             rel = '/' + os.path.relpath(os.path.join(root, f), src)
             fonts[rel] = kind + '/' + f.split('.')[0] + ext

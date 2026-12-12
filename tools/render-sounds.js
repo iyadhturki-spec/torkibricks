@@ -75,5 +75,5 @@ save('siren', 0.7, (b) => [660, 880, 660, 880].forEach((f, i) => tone(b, i * 0.1
 save('splash', 0.4, (b) => { noise(b, 0, 0.35, 2600, 0.5); tone(b, 0.05, 900, 300, 0.3, 0.12); }, 0.6);
 save('thud', 0.4, (b) => { tone(b, 0, 140, 55, 0.35, 0.4); noise(b, 0, 0.12, 500, 0.6); }, 0.8);
 
-// The background music is not made here any more: assets/sounds/music-<part>.m4a are real instrumental
+// The background music is not made here any more: assets/sounds/music-<part>.mp3 are real instrumental
 // tracks (made with the owner's Higgsfield account, originals kept in the project files under torkibricks/music).

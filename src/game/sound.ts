@@ -123,12 +123,12 @@ export const thud = () =>
  * A track loops; changing part fades the old one out and starts the new one from its beginning.
  */
 const TUNE_FILES: Record<TuneName, number> = {
-  map: require('../../assets/sounds/music-map.m4a'),
-  play: require('../../assets/sounds/music-play.m4a'),
-  story: require('../../assets/sounds/music-story.m4a'),
-  mission: require('../../assets/sounds/music-mission.m4a'),
-  world: require('../../assets/sounds/music-world.m4a'),
-  rain: require('../../assets/sounds/music-rain.m4a'),
+  map: require('../../assets/sounds/music-map.mp3'),
+  play: require('../../assets/sounds/music-play.mp3'),
+  story: require('../../assets/sounds/music-story.mp3'),
+  mission: require('../../assets/sounds/music-mission.mp3'),
+  world: require('../../assets/sounds/music-world.mp3'),
+  rain: require('../../assets/sounds/music-rain.mp3'),
 };
 const MUSIC_VOLUME = 0.32;
 let tune: TuneName = 'map';

@@ -1,7 +1,7 @@
 /**
  * Sounds in the phone and tablet app. The browser makes them live (sound.ts); here the same
  * recipes are played from small WAV files rendered by tools/render-sounds.js. The music is real
- * instrumental tracks, one .m4a for each part of the game.
+ * instrumental tracks, one .mp3 for each part of the game.
  */
 import { type AudioPlayer, createAudioPlayer } from 'expo-audio';
 
@@ -51,12 +51,12 @@ export const thud = () => play('thud');
 /* ---------- Background music ---------- */
 
 const TUNE_FILES = {
-  map: require('../../assets/sounds/music-map.m4a'),
-  play: require('../../assets/sounds/music-play.m4a'),
-  story: require('../../assets/sounds/music-story.m4a'),
-  mission: require('../../assets/sounds/music-mission.m4a'),
-  world: require('../../assets/sounds/music-world.m4a'),
-  rain: require('../../assets/sounds/music-rain.m4a'),
+  map: require('../../assets/sounds/music-map.mp3'),
+  play: require('../../assets/sounds/music-play.mp3'),
+  story: require('../../assets/sounds/music-story.mp3'),
+  mission: require('../../assets/sounds/music-mission.mp3'),
+  world: require('../../assets/sounds/music-world.mp3'),
+  rain: require('../../assets/sounds/music-rain.mp3'),
 } as const;
 
 let musicOn = false;
