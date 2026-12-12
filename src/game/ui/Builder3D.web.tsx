@@ -6,7 +6,7 @@ import { BRICK, heightOf, type Brick, type PieceKind } from '@/domain/challenges
 import { BrickView, brick as brickColors, Button, Chunky, color, IconButton, radius, space, Txt, type BrickColor } from '@/design';
 import { useT } from '@/i18n';
 
-import { holds, isFree, landing, replaced, turned, type Piece } from '../build3d';
+import { holds, isFree, landing, PLATE, replaced, turned, type Piece } from '../build3d';
 import { KIND_SIZES } from '../catalogue';
 import { click, nope, unclick } from '../sound';
 import { BrickScene, type Pointed } from '../three/scene';
@@ -26,7 +26,7 @@ function Arrow({ turn }: { turn: number }) {
 }
 
 /** The 3D building table with its controls: choose a piece, turn it, tap where it goes. */
-export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, limit, kinds }: Builder3DProps) {
+export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, limit, kinds, size = PLATE }: Builder3DProps) {
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<BrickScene | null>(null);
@@ -85,7 +85,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     if (!canvas) return;
     let scene: BrickScene;
     try {
-      scene = new BrickScene(canvas);
+      scene = new BrickScene(canvas, size);
     } catch {
       setFailed(true);
       return;
@@ -105,13 +105,13 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         if (!b || !hit) return;
         scene.setGhost(null);
         setPicked(id);
-        setCarried(s.bricks.map((x) => (x.id === id ? { ...b, ...landing([...s.land, ...s.bricks], b, hit, id) } : x)));
+        setCarried(s.bricks.map((x) => (x.id === id ? { ...b, ...landing([...s.land, ...s.bricks], b, hit, id, size) } : x)));
       },
       onDragEnd: (id, hit) => {
         const s = live.current;
         const b = s.bricks.find((x) => x.id === id);
         if (!b || !hit) return setCarried(null);
-        const spot = landing([...s.land, ...s.bricks], b, hit, id);
+        const spot = landing([...s.land, ...s.bricks], b, hit, id, size);
         if (spot.x === b.x && spot.y === b.y && spot.z === b.z) return setCarried(null);
         if (!clear(spot, id)) return;
         commit(s.bricks.map((x) => (x.id === id ? { ...b, ...spot } : x)), id);
@@ -119,10 +119,11 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       onHover: (hit: Pointed | null) => {
         const s = live.current;
         if (s.locked || !hit) return scene.setGhost(null);
-        if (s.mode === 'add') return scene.setGhost(landing([...s.land, ...s.bricks], s.piece, hit));
+        if (s.mode === 'add') return scene.setGhost(landing([...s.land, ...s.bricks], s.piece, hit, undefined, size));
         const b = s.bricks.find((x) => x.id === s.picked);
-        scene.setGhost(b && hit.brickId !== b.id ? landing([...s.land, ...s.bricks], b, hit, b.id) : null);
+        scene.setGhost(b && hit.brickId !== b.id ? landing([...s.land, ...s.bricks], b, hit, b.id, size) : null);
       },
+      onView: (v) => setView((old) => (Math.abs(old.x - v.x) + Math.abs(old.y - v.y) > 0.2 ? { x: v.x, y: v.y } : old)),
       onTap: (tapped: Pointed | null) => {
         const s = live.current;
         if (s.locked || !tapped) return;
@@ -134,7 +135,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
             return setNote('limit');
           }
           const id = newId();
-          const spot = landing([...s.land, ...s.bricks], s.piece, hit);
+          const spot = landing([...s.land, ...s.bricks], s.piece, hit, undefined, size);
           if (!clear(spot)) return;
           commit([...s.bricks, { id, ...spot }], id);
           return;
@@ -153,7 +154,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         }
         const b = s.bricks.find((x) => x.id === s.picked);
         if (!b || hit.brickId === b.id) return;
-        const spot = landing([...s.land, ...s.bricks], b, hit, b.id);
+        const spot = landing([...s.land, ...s.bricks], b, hit, b.id, size);
         if (!clear(spot, b.id)) return;
         commit(s.bricks.map((x) => (x.id === b.id ? { ...b, ...spot } : x)), b.id);
         scene.setGhost(null);
@@ -164,7 +165,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       scene.dispose();
       sceneRef.current = null;
     };
-  }, [commit, clear]);
+  }, [commit, clear, size]);
 
   useEffect(() => {
     sceneRef.current?.setBricks(carried ?? bricks, picked, carried ? null : dropped.current);
@@ -201,13 +202,49 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walkKey]);
 
+  // A big table: where the view is, for the little map.
+  const big = size > PLATE;
+  const [view, setView] = useState({ x: size / 2, y: size / 2 });
+  const mapRef = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const canvas = mapRef.current;
+    const g = canvas?.getContext('2d');
+    if (!canvas || !g) return;
+    const cell = canvas.width / size;
+    g.fillStyle = '#63C79A';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    // Seen from straight above: the lowest pieces first, so the top ones show.
+    for (const b of [...land, ...bricks].sort((a, c) => a.z - c.z)) {
+      g.fillStyle = brickColors[b.color].top;
+      g.fillRect(b.x * cell, b.y * cell, b.w * cell, b.d * cell);
+    }
+    g.fillStyle = '#6FC3EE';
+    for (const w of water ?? []) if (!land.some((b) => w.x >= b.x && w.x < b.x + b.w && w.y >= b.y && w.y < b.y + b.d)) g.fillRect(w.x * cell, w.y * cell, cell, cell);
+    // A ring where the child is looking.
+    g.lineWidth = 3;
+    g.strokeStyle = '#FFFFFF';
+    g.beginPath();
+    g.arc(view.x * cell, view.y * cell, 7, 0, Math.PI * 2);
+    g.stroke();
+    g.lineWidth = 1.5;
+    g.strokeStyle = color.ink;
+    g.beginPath();
+    g.arc(view.x * cell, view.y * cell, 9, 0, Math.PI * 2);
+    g.stroke();
+  }, [bricks, land, water, view, size, big]);
+  const goTo = (e: { clientX: number; clientY: number; currentTarget: HTMLCanvasElement; buttons?: number; type: string }) => {
+    if (e.type === 'pointermove' && !e.buttons) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    sceneRef.current?.lookAt(((e.clientX - r.left) / r.width) * size, ((e.clientY - r.top) / r.height) * size);
+  };
+
   const pickedBrick = bricks.find((b) => b.id === picked);
   const nudge = (along: 'right' | 'away', sign: 1 | -1) => {
     if (!pickedBrick) return;
     const axes = sceneRef.current?.screenAxes() ?? { right: [1, 0], away: [0, -1] };
     const [dx, dy] = axes[along];
     const world = [...land, ...bricks];
-    const next = replaced(world, pickedBrick.id, { dx: dx * sign, dy: dy * sign });
+    const next = replaced(world, pickedBrick.id, { dx: dx * sign, dy: dy * sign }, size);
     if (next === world) return setNote('stuck');
     if (!clear(next.find((b) => b.id === pickedBrick.id)!, pickedBrick.id)) return;
     commit(next.filter((b) => !isLand(b.id)), pickedBrick.id);
@@ -215,7 +252,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   const turnPiece = () => {
     if (pickedBrick) {
       const world = [...land, ...bricks];
-      const next = replaced(world, pickedBrick.id, { turn: true });
+      const next = replaced(world, pickedBrick.id, { turn: true }, size);
       if (next === world) return setNote('stuck');
       if (!clear(next.find((b) => b.id === pickedBrick.id)!, pickedBrick.id)) return;
       commit(next.filter((b) => !isLand(b.id)), pickedBrick.id);
@@ -264,6 +301,28 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
             <IconButton icon="undo" label={t('game.b3d.viewRight')} onPress={() => sceneRef.current?.turn(1)} testID="b3d-view-right" />
           </View>
         </View>
+        {big && !failed ? (
+          <>
+            <View style={{ position: 'absolute', top: space.sm, right: space.sm, flexDirection: 'row', gap: space.sm }}>
+              <IconButton icon="plus" label={t('game.b3d.nearer')} onPress={() => sceneRef.current?.nearer(true)} testID="b3d-nearer" />
+              <IconButton icon="minus" label={t('game.b3d.further')} onPress={() => sceneRef.current?.nearer(false)} testID="b3d-further" />
+              <IconButton icon="home" label={t('game.b3d.home')} onPress={() => sceneRef.current?.home()} testID="b3d-home" />
+            </View>
+            <View style={{ position: 'absolute', left: space.sm, bottom: space.sm, borderRadius: 14, borderWidth: 3, borderColor: color.white, overflow: 'hidden' }}>
+              {createElement('canvas', {
+                ref: mapRef,
+                width: 192,
+                height: 192,
+                'data-testid': 'b3d-map',
+                role: 'img',
+                'aria-label': t('game.b3d.map'),
+                onPointerDown: goTo,
+                onPointerMove: goTo,
+                style: { width: 96, height: 96, display: 'block', touchAction: 'none', cursor: 'pointer' },
+              })}
+            </View>
+          </>
+        ) : null}
         {pickedBrick && !locked ? (
           <View style={{ position: 'absolute', right: space.sm, bottom: space.sm, width: 156, height: 156 }}>
             {(

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { BRICK, heightOf, topOf, type Brick } from '@/domain/challenges';
 import { brick as brickColors, color as ui, isClear } from '@/design/tokens';
@@ -58,11 +59,15 @@ export interface SceneEvents {
   canDrag?: (brickId: string) => boolean;
   onDragMove?: (brickId: string, hit: Pointed | null) => void;
   onDragEnd?: (brickId: string, hit: Pointed | null) => void;
+  /** The middle of the view moved: where on the table it is now, and how far the camera stands. */
+  onView?: (view: { x: number; y: number; distance: number }) => void;
 }
 
 type Shape = Omit<Brick, 'id'>;
 
 const studGeo = new THREE.CylinderGeometry(STUD_R, STUD_R, STUD_H, 28);
+/** A plainer stud for worlds with very many pieces. */
+const studLite = new THREE.CylinderGeometry(STUD_R, STUD_R, STUD_H, 10);
 const tubeGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.3, 20, 1, true);
 const geoCache = new Map<string, THREE.BufferGeometry>();
 const cached = (key: string, make: () => THREE.BufferGeometry) => {
@@ -74,8 +79,8 @@ const cached = (key: string, make: () => THREE.BufferGeometry) => {
   return g;
 };
 /** A rounded block w by d studs and `high` units tall, standing on the ground. */
-const block = (w: number, high: number, d: number, grow = 0) =>
-  cached(`b${w}x${high}x${d}+${grow}`, () => new RoundedBoxGeometry(w - GAP + grow, high - GAP / 2 + grow, d - GAP + grow, 4, Math.min(0.09, high / 3)).translate(0, high / 2, 0));
+const block = (w: number, high: number, d: number, grow = 0, lite = false) =>
+  cached(`b${w}x${high}x${d}+${grow}${lite ? 'l' : ''}`, () => new RoundedBoxGeometry(w - GAP + grow, high - GAP / 2 + grow, d - GAP + grow, lite ? 1 : 4, Math.min(0.09, high / 3)).translate(0, high / 2, 0));
 
 /** A flat outline pushed out to a solid, one stud deep, centred on the footprint. `points` are [along, up]. */
 function profile(key: string, long: number, deep: number, draw: (s: THREE.Shape) => void) {
@@ -117,7 +122,7 @@ const haloMaterial = new THREE.MeshBasicMaterial({
  * of different heights, round pieces are cylinders, slopes, arches and door frames are outlines
  * pushed out one stud deep, and wall elements are thin panels between two rails.
  */
-function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked'): THREE.Group {
+function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked', lite = false): THREE.Group {
   const c = brickColors[shape.color];
   const group = new THREE.Group();
   const ghost = look === 'ghost';
@@ -147,7 +152,7 @@ function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked'): THREE.Grou
   };
 
   if (kind === 'round' && w === d) {
-    add(cached(`r${w}x${high}`, () => new THREE.CylinderGeometry(w / 2 - GAP, w / 2 - GAP, high - GAP / 2, 32).translate(0, high / 2, 0)));
+    add(cached(`r${w}x${high}${lite ? 'l' : ''}`, () => new THREE.CylinderGeometry(w / 2 - GAP, w / 2 - GAP, high - GAP / 2, lite ? 14 : 32).translate(0, high / 2, 0)));
   } else if (kind === 'slope') {
     // The slope runs down along its face; the high edge is one stud deep (less on a short slope).
     const face = shape.face ?? 0;
@@ -190,8 +195,8 @@ function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked'): THREE.Grou
     group.add(turn);
   } else if (kind === 'panel' || kind === 'window') {
     // A rail below and above, one stud deep, and a thin wall (or a frame with a pane) between them.
-    lay(block(long, UNIT_H, 1));
-    lay(block(long, UNIT_H, 1), 0, high - UNIT_H);
+    lay(block(long, UNIT_H, 1, 0, lite));
+    lay(block(long, UNIT_H, 1, 0, lite), 0, high - UNIT_H);
     if (kind === 'panel') lay(cached(`p${long}x${high}`, () => new THREE.BoxGeometry(long - GAP, high - UNIT_H * 2, 0.34).translate(0, high / 2, 0)));
     else {
       for (const sx of [-1, 1]) lay(cached(`wp${high}`, () => new THREE.BoxGeometry(0.22, high - UNIT_H * 2, 0.5).translate(0, high / 2, 0)), sx * (long / 2 - 0.13));
@@ -203,7 +208,7 @@ function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked'): THREE.Grou
     for (const up of [0.35, 0.8]) lay(cached(`fr${long}`, () => new THREE.BoxGeometry(long - GAP, 0.14, 0.12)), 0, high * up);
     group.add(turn);
   } else {
-    add(block(w, high, d));
+    add(block(w, high, d, 0, lite));
   }
 
   if (hasStuds(shape)) {
@@ -212,7 +217,7 @@ function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked'): THREE.Grou
       for (let j = 0; j < d; j++) {
         // A 2x2 round piece carries its four studs a little closer to the middle.
         const pull = round && w > 1 ? 0.84 : 1;
-        add(studGeo, (i + 0.5 - w / 2) * pull, high + STUD_H / 2 - GAP / 2, (j + 0.5 - d / 2) * pull);
+        add(lite ? studLite : studGeo, (i + 0.5 - w / 2) * pull, high + STUD_H / 2 - GAP / 2, (j + 0.5 - d / 2) * pull);
       }
     }
   }
@@ -230,6 +235,75 @@ function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked'): THREE.Grou
   group.userData.restY = shape.z * UNIT_H;
   return group;
 }
+
+/**
+ * Pieces of one shape and colour are drawn together, as one mesh with many places. The shape is
+ * made once with `makeBrick`, its parts are melted into one solid per material, and that solid is
+ * then stamped wherever such a piece stands. A world of 1,500 pieces is a few dozen draws.
+ */
+const stamps = new Map<string, { geo: THREE.BufferGeometry; material: THREE.Material }[]>();
+const stampKey = (b: Shape, lite: boolean) => `${b.kind ?? 'brick'}|${b.w}|${b.d}|${b.kind === 'slope' ? (b.face ?? 0) : 0}|${b.color}|${lite ? 'l' : 'f'}`;
+function stampOf(b: Shape, lite: boolean) {
+  const key = stampKey(b, lite);
+  let parts = stamps.get(key);
+  if (!parts) {
+    const one = makeBrick({ ...b, x: 0, y: 0, z: 0 }, 'solid', lite);
+    one.position.set(0, 0, 0);
+    one.updateMatrixWorld(true);
+    const byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    one.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      g.applyMatrix4(mesh.matrixWorld);
+      // Only what every solid has, so they can be joined.
+      for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+      const list = byMaterial.get(mesh.material as THREE.Material) ?? [];
+      list.push(g);
+      byMaterial.set(mesh.material as THREE.Material, list);
+    });
+    parts = [...byMaterial].map(([material, list]) => ({ geo: mergeGeometries(list), material }));
+    stamps.set(key, parts);
+  }
+  return parts;
+}
+/** Above this many pieces the plainer shapes are used, so phones keep up. */
+const LITE_FROM = 300;
+/** Above this many pieces they stop casting shadows: in so dense a world the shadows are hardly seen, and they cost as much as the pieces. */
+const SHADOWS_TO = 800;
+
+/** Meshes that draw all the given pieces, one per shape, colour and material. */
+function stamped(list: (Shape & { id?: string })[], lite: boolean, shadows: boolean): THREE.InstancedMesh[] {
+  const groups = new Map<string, (Shape & { id?: string })[]>();
+  for (const b of list) {
+    const key = stampKey(b, lite);
+    const group = groups.get(key);
+    if (group) group.push(b);
+    else groups.set(key, [b]);
+  }
+  const out: THREE.InstancedMesh[] = [];
+  const m = new THREE.Matrix4();
+  for (const group of groups.values()) {
+    const ids = group.map((b) => b.id);
+    for (const part of stampOf(group[0], lite)) {
+      const mesh = new THREE.InstancedMesh(part.geo, part.material, group.length);
+      group.forEach((b, i) => {
+        m.setPosition(b.x + b.w / 2 - PLATE / 2, b.z * UNIT_H, b.y + b.d / 2 - PLATE / 2);
+        mesh.setMatrixAt(i, m);
+      });
+      mesh.castShadow = shadows;
+      mesh.receiveShadow = true;
+      mesh.userData.ids = ids;
+      mesh.computeBoundingSphere();
+      out.push(mesh);
+    }
+  }
+  return out;
+}
+const clearStamped = (group: THREE.Group) => {
+  for (const old of group.children) (old as Partial<THREE.InstancedMesh>).dispose?.();
+  group.clear();
+};
 
 /** A soft round shadow under the plate, painted once. */
 /** A piece of scenery: bricks given as [dx, dy, layer, w, d, colour] from its corner. */
@@ -258,25 +332,8 @@ const SCENERY: Record<SceneryKind, { ground: string; tall: Prop[]; low: Prop[] }
   pond: { ground: '#A9D3EE', tall: [REEDS, TREE, REEDS], low: [LILY, FLOWER('yellow'), LILY] },
   ice: { ground: '#EDF5FB', tall: [PINE, ICEBERG, SNOWMAN], low: [DRIFT, CRYSTAL, DRIFT] },
 };
-/** Corners of the props, in studs. The plate is 0 to 11; the far sides are the low x and low y edges. */
-const FAR_SPOTS: [number, number][] = [
-  [-5, -5],
-  [-5, 0],
-  [-5, 5],
-  [-5, 10],
-  [0, -5],
-  [5, -5],
-  [10, -5],
-];
-const NEAR_SPOTS: [number, number][] = [
-  [14, 1],
-  [14, 6],
-  [14, 11],
-  [2, 14],
-  [7, 14],
-];
 
-function groundShadow(): THREE.Mesh {
+function groundShadow(plate: number): THREE.Mesh {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -287,7 +344,7 @@ function groundShadow(): THREE.Mesh {
   g.fillStyle = fade;
   g.fillRect(0, 0, size, size);
   const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(PLATE * 2.1, PLATE * 2.1),
+    new THREE.PlaneGeometry(plate * 2.1, plate * 2.1),
     new THREE.MeshBasicMaterial({
       map: new THREE.CanvasTexture(canvas),
       transparent: true,
@@ -685,7 +742,14 @@ export class BrickScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+  /** Everything that stands on the table. Shifted so that stud (0,0) is the table's corner whatever its size. */
+  private world = new THREE.Group();
+  /** Pieces in the hand or still falling: drawn one by one. */
   private bricks = new THREE.Group();
+  /** All the other pieces: drawn in batches, one mesh per shape and colour. */
+  private batch = new THREE.Group();
+  private focus = new THREE.Vector2(0, 0);
+  private home0 = 23;
   private terrain = new THREE.Group();
   private water = new THREE.Group();
   private scenery = new THREE.Group();
@@ -720,7 +784,10 @@ export class BrickScene {
   private dragging: { id: string; active: boolean } | null = null;
   private cleanup: (() => void)[] = [];
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private size = PLATE,
+  ) {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -748,30 +815,39 @@ export class BrickScene {
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.03;
     const cam = sun.shadow.camera;
-    cam.left = cam.bottom = -PLATE;
-    cam.right = cam.top = PLATE;
-    cam.far = 70;
+    cam.left = cam.bottom = -size;
+    cam.right = cam.top = size;
+    cam.far = 70 + size;
     this.scene.add(sun);
 
     // The plate: a thick rounded slab with a stud on every cell.
     const plateMaterial = plastic('#63C79A', false);
-    const slab = new THREE.Mesh(new RoundedBoxGeometry(PLATE + 0.7, 0.6, PLATE + 0.7, 4, 0.18), plateMaterial);
+    const slab = new THREE.Mesh(new RoundedBoxGeometry(size + 0.7, 0.6, size + 0.7, 4, 0.18), plateMaterial);
     slab.position.y = -0.3;
     slab.receiveShadow = true;
     this.plate = slab;
-    this.scene.add(slab, groundShadow());
-    const studs = new THREE.InstancedMesh(studGeo, plateMaterial, PLATE * PLATE);
+    this.scene.add(slab, groundShadow(size));
+    const big = size > PLATE;
+    const studs = new THREE.InstancedMesh(big ? studLite : studGeo, plateMaterial, size * size);
     const m = new THREE.Matrix4();
-    for (let i = 0; i < PLATE; i++) {
-      for (let j = 0; j < PLATE; j++) {
-        m.setPosition(i + 0.5 - PLATE / 2, STUD_H / 2, j + 0.5 - PLATE / 2);
-        studs.setMatrixAt(i * PLATE + j, m);
+    for (let i = 0; i < size; i++) {
+      for (let j = 0; j < size; j++) {
+        m.setPosition(i + 0.5 - size / 2, STUD_H / 2, j + 0.5 - size / 2);
+        studs.setMatrixAt(i * size + j, m);
       }
     }
     studs.receiveShadow = true;
-    studs.castShadow = true;
+    studs.castShadow = !big;
     this.scene.add(studs);
-    this.scene.add(this.scenery, this.terrain, this.water, this.bricks, this.ghost, this.actors, this.sparks);
+    // Pieces are placed as on the small table; the whole lot is slid so the corners meet on a bigger one.
+    this.world.position.set(-(size - PLATE) / 2, 0, -(size - PLATE) / 2);
+    this.world.add(this.scenery, this.terrain, this.water, this.batch, this.bricks, this.ghost, this.actors, this.sparks);
+    this.scene.add(this.world);
+    if (big) {
+      // A big world opens close to its middle; the child travels from there.
+      this.home0 = 30;
+      this.distance = this.home0;
+    }
 
     this.listen();
     this.loop();
@@ -784,31 +860,36 @@ export class BrickScene {
   /** `dropId` names a brick that was just put down: it falls the last bit and settles. */
   setBricks(list: Brick[], pickedId?: string | null, dropId?: string | null) {
     this.bricks.clear();
+    clearStamped(this.batch);
     if (dropId) this.drops.set(dropId, performance.now());
+    const lite = list.length >= LITE_FROM;
     let top = 0;
+    const still: Brick[] = [];
     for (const b of list) {
-      const mesh = makeBrick(b, b.id === pickedId ? 'picked' : 'solid');
-      mesh.userData.brickId = b.id;
-      this.bricks.add(mesh);
       top = Math.max(top, topOf(b));
+      if (b.id === pickedId || this.drops.has(b.id)) {
+        const mesh = makeBrick(b, b.id === pickedId ? 'picked' : 'solid', lite);
+        mesh.userData.brickId = b.id;
+        this.bricks.add(mesh);
+      } else still.push(b);
     }
-    // Keep tall builds in view.
-    top = Math.max(top, this.landTop) / BRICK;
-    this.targetY = Math.max(2, (top * LAYER) / 2);
-    this.distance = Math.max(this.distance, 21 + top * 1.6);
+    for (const mesh of stamped(still, lite, list.length < SHADOWS_TO)) this.batch.add(mesh);
+    if (this.size === PLATE) {
+      // Keep tall builds in view.
+      top = Math.max(top, this.landTop) / BRICK;
+      this.targetY = Math.max(2, (top * LAYER) / 2);
+      this.distance = Math.max(this.distance, 21 + top * 1.6);
+    }
     this.dirty = true;
   }
 
   /** Land that belongs to the place: drawn like bricks, but it stays put. */
   setTerrain(list: Brick[]) {
-    this.terrain.clear();
-    this.landTop = 0;
-    for (const b of list) {
-      const mesh = makeBrick(b, 'solid');
-      mesh.userData.brickId = b.id;
-      this.terrain.add(mesh);
-      this.landTop = Math.max(this.landTop, topOf(b));
-    }
+    clearStamped(this.terrain);
+    this.landTop = list.reduce((top, b) => Math.max(top, topOf(b)), 0);
+    // Big pieces of ground carry hundreds of studs: the plainer ones will do.
+    const lite = list.some((b) => b.w * b.d > 64);
+    for (const mesh of stamped(list, lite, true)) this.terrain.add(mesh);
     this.dirty = true;
   }
 
@@ -818,19 +899,24 @@ export class BrickScene {
    * on the far sides so they never hide the building spot.
    */
   setScenery(kind: SceneryKind | null) {
-    this.scenery.clear();
+    clearStamped(this.scenery);
     if (kind) {
       const look = SCENERY[kind];
-      const base = new THREE.Mesh(new RoundedBoxGeometry(PLATE + 11, 0.5, PLATE + 11, 4, 0.2), plastic(look.ground, false));
-      base.position.y = -0.25;
+      const base = new THREE.Mesh(new RoundedBoxGeometry(this.size + 11, 0.5, this.size + 11, 4, 0.2), plastic(look.ground, false));
+      base.position.set((this.size - PLATE) / 2, -0.25, (this.size - PLATE) / 2);
       base.receiveShadow = true;
       this.scenery.add(base);
+      const shapes: Shape[] = [];
       const place = (spots: [number, number][], props: Prop[]) =>
         spots.forEach(([x, y], i) => {
-          for (const [dx, dy, z, w, d, color] of props[i % props.length]) this.scenery.add(makeBrick({ x: x + dx, y: y + dy, z: z * BRICK, w, d, color }, 'solid'));
+          for (const [dx, dy, z, w, d, color] of props[i % props.length]) shapes.push({ x: x + dx, y: y + dy, z: z * BRICK, w, d, color });
         });
-      place(FAR_SPOTS, look.tall);
-      place(NEAR_SPOTS, look.low);
+      // Tall things along the two far sides, low things along the two near sides, every five studs.
+      const n = this.size;
+      const steps = (from: number, to: number) => Array.from({ length: Math.max(0, Math.ceil((to - from) / 5)) }, (_, i) => from + i * 5);
+      place([...steps(-5, n).map((y) => [-5, y] as [number, number]), ...steps(0, n).map((x) => [x, -5] as [number, number])], look.tall);
+      place([...steps(1, n).map((y) => [n + 2, y] as [number, number]), ...steps(2, n - 4).map((x) => [x, n + 2] as [number, number])], look.low);
+      for (const mesh of stamped(shapes, this.size > PLATE, true)) this.scenery.add(mesh);
       this.scenery.position.y = -0.42;
     }
     this.dirty = true;
@@ -941,7 +1027,7 @@ export class BrickScene {
   /** Screen position of a spot on the plate; used by automated checks. */
   toScreen(x: number, y: number, layer: number): { x: number; y: number } {
     this.placeCamera();
-    const v = new THREE.Vector3(x - PLATE / 2, layer * UNIT_H, y - PLATE / 2).project(this.camera);
+    const v = new THREE.Vector3(x - this.size / 2, layer * UNIT_H, y - this.size / 2).project(this.camera);
     const r = this.canvas.getBoundingClientRect();
     return {
       x: r.left + ((v.x + 1) / 2) * r.width,
@@ -960,8 +1046,9 @@ export class BrickScene {
     // Step back on tall, narrow screens so the whole plate stays in view.
     const reach = this.distance * Math.max(1, 1.35 / this.camera.aspect);
     const flat = Math.cos(this.tilt) * reach;
-    this.camera.position.set(Math.sin(this.angle) * flat, this.targetY + Math.sin(this.tilt) * reach, Math.cos(this.angle) * flat);
-    this.camera.lookAt(0, this.targetY, 0);
+    const { x, y } = this.focus;
+    this.camera.position.set(x + Math.sin(this.angle) * flat, this.targetY + Math.sin(this.tilt) * reach, y + Math.cos(this.angle) * flat);
+    this.camera.lookAt(x, this.targetY, y);
     this.camera.updateMatrixWorld();
   }
 
@@ -1066,12 +1153,16 @@ export class BrickScene {
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     this.placeCamera();
     this.ray.setFromCamera(ndc, this.camera);
-    const solid = this.bricks.children.filter((c) => c.userData.brickId !== ignoreId);
-    const hits = this.ray.intersectObjects([this.plate, ...this.terrain.children, ...solid], true).filter((h) => !h.object.userData.halo);
-    const hit = hits[0];
+    const idOf = (h: THREE.Intersection): string | undefined => {
+      const ids = h.object.userData.ids as string[] | undefined;
+      if (ids && h.instanceId !== undefined) return ids[h.instanceId];
+      let owner: THREE.Object3D | null = h.object;
+      while (owner && !owner.userData.brickId) owner = owner.parent;
+      return owner?.userData.brickId as string | undefined;
+    };
+    const hits = this.ray.intersectObjects([this.plate, ...this.terrain.children, ...this.bricks.children, ...this.batch.children], true);
+    const hit = hits.find((h) => !h.object.userData.halo && (!ignoreId || idOf(h) !== ignoreId));
     if (!hit) return null;
-    let owner: THREE.Object3D | null = hit.object;
-    while (owner && !owner.userData.brickId) owner = owner.parent;
     const p = hit.point.clone();
     // On the side of a brick, step just outside it so the new piece lands beside it.
     const normal = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld);
@@ -1079,9 +1170,9 @@ export class BrickScene {
     if (normal && side) p.addScaledVector(normal, 0.5);
     return {
       side,
-      x: p.x + PLATE / 2,
-      y: p.z + PLATE / 2,
-      brickId: owner?.userData.brickId as string | undefined,
+      x: p.x + this.size / 2,
+      y: p.z + this.size / 2,
+      brickId: idOf(hit),
     };
   }
 
@@ -1098,7 +1189,7 @@ export class BrickScene {
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.pointers.size === 1) {
         this.dragStart = { x: e.clientX, y: e.clientY, moved: false };
-        const under = this.pick(e.clientX, e.clientY)?.brickId;
+        const under = e.button === 0 && !e.shiftKey ? this.pick(e.clientX, e.clientY)?.brickId : undefined;
         this.dragging = under && this.events.canDrag?.(under) ? { id: under, active: false } : null;
       }
       if (this.pointers.size === 2) {
@@ -1120,6 +1211,8 @@ export class BrickScene {
         const now = Math.hypot(a.x - b.x, a.y - b.y);
         if (this.pinch > 0) this.zoom(this.pinch / now);
         this.pinch = now;
+        // Two fingers moving together slide the view; each finger's move counts for half.
+        this.pan((e.clientX - before.x) / 2, (e.clientY - before.y) / 2);
         return;
       }
       const start = this.dragStart;
@@ -1132,6 +1225,11 @@ export class BrickScene {
         // A finger on a loose brick carries the brick; anywhere else it turns the table.
         this.dragging.active = true;
         this.events.onDragMove?.(this.dragging.id, this.pick(e.clientX, e.clientY, this.dragging.id));
+        return;
+      }
+      if (start.moved && (e.shiftKey || e.buttons === 2 || e.buttons === 4)) {
+        // With a mouse: hold Shift, or use the right button, to slide the view.
+        this.pan(e.clientX - before.x, e.clientY - before.y);
         return;
       }
       if (start.moved) {
@@ -1155,6 +1253,7 @@ export class BrickScene {
         if (start && !start.moved && e.type === 'pointerup') this.events.onTap?.(this.pick(e.clientX, e.clientY));
       }
     };
+    on('contextmenu', (e) => e.preventDefault());
     on('pointerup', end);
     on('pointercancel', end);
     on('pointerleave', (e) => {
@@ -1171,7 +1270,57 @@ export class BrickScene {
   }
 
   private zoom(factor: number) {
-    this.distance = Math.max(14, Math.min(60, this.distance * factor));
+    const big = this.size > PLATE;
+    this.distance = Math.max(big ? 11 : 14, Math.min(big ? this.size * 2.6 : 60, this.distance * factor));
     this.dirty = true;
+    this.tellView();
+  }
+
+  private tellView() {
+    this.events.onView?.({ x: this.focus.x + this.size / 2, y: this.focus.y + this.size / 2, distance: this.distance });
+  }
+
+  /** Slide the view over the table by a number of screen pixels. Only big tables travel. */
+  private pan(dx: number, dy: number) {
+    if (this.size <= PLATE) return;
+    const step = this.distance * 0.0022;
+    // Screen right and screen "away" as directions on the table.
+    const rx = Math.cos(this.angle);
+    const ry = -Math.sin(this.angle);
+    const ax = -Math.sin(this.angle);
+    const ay = -Math.cos(this.angle);
+    this.moveTo(this.focus.x - (dx * rx - dy * ax) * step, this.focus.y - (dx * ry - dy * ay) * step);
+  }
+
+  private moveTo(x: number, y: number) {
+    const edge = this.size / 2;
+    this.focus.set(Math.max(-edge, Math.min(edge, x)), Math.max(-edge, Math.min(edge, y)));
+    this.dirty = true;
+    this.tellView();
+  }
+
+  /** Look at a spot on the table, given in studs. */
+  lookAt(x: number, y: number) {
+    this.moveTo(x - this.size / 2, y - this.size / 2);
+  }
+
+  /** Back to where the world opened: the middle, at the first distance and angle. */
+  home() {
+    this.angle = 0.6;
+    this.tilt = 0.62;
+    this.distance = this.home0;
+    this.moveTo(0, 0);
+  }
+
+  /** Closer or further, for the on-screen buttons. */
+  nearer(closer: boolean) {
+    this.zoom(closer ? 0.8 : 1.25);
+  }
+
+  /** What the last picture cost to draw; used by the performance check. */
+  stats(): { calls: number; triangles: number } {
+    this.placeCamera();
+    this.renderer.render(this.scene, this.camera);
+    return { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
   }
 }

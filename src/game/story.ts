@@ -367,21 +367,21 @@ export type Node = Spot & { layer: number };
 export const landOf = (scene: StoryScene, cleared: boolean): Brick[] => (cleared && scene.reward ? [...scene.land, ...scene.reward] : scene.land);
 
 /** Builds the test "can one stand in this cell with feet at this layer?". Swimmers may also be in open water. */
-export function floorOf(scene: Pick<StoryScene, 'land' | 'water'>, built: Brick[], banned: Spot[], swim = false) {
+export function floorOf(scene: Pick<StoryScene, 'land' | 'water'>, built: Brick[], banned: Spot[], swim = false, size = PLATE) {
   const all = [...scene.land, ...built];
   const wet = new Set(scene.water.map((s) => `${s.x},${s.y}`));
   const no = new Set(banned.map((s) => `${s.x},${s.y}`));
   // filled[x][y] = the layers a brick occupies in that cell.
-  const filled: Set<number>[][] = Array.from({ length: PLATE }, () => Array.from({ length: PLATE }, () => new Set<number>()));
+  const filled: Set<number>[][] = Array.from({ length: size }, () => Array.from({ length: size }, () => new Set<number>()));
   for (const b of all) {
     for (const f of fills(b)) {
-      if (f.x < 0 || f.y < 0 || f.x >= PLATE || f.y >= PLATE) continue;
+      if (f.x < 0 || f.y < 0 || f.x >= size || f.y >= size) continue;
       for (let z = f.from; z < f.to; z++) filled[f.x][f.y].add(z);
     }
   }
   // Feet at `layer` (in plates): something solid right under them, and one brick of room above.
   return (x: number, y: number, layer: number) => {
-    if (x < 0 || y < 0 || x >= PLATE || y >= PLATE || no.has(`${x},${y}`)) return false;
+    if (x < 0 || y < 0 || x >= size || y >= size || no.has(`${x},${y}`)) return false;
     for (let z = layer; z < layer + BRICK; z++) if (filled[x][y].has(z)) return false;
     return layer === 0 ? swim || !wet.has(`${x},${y}`) : filled[x][y].has(layer - 1);
   };

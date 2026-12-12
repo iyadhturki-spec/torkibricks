@@ -9,7 +9,10 @@
 import { hasStuds, heightOf, topOf, type Brick, type PieceKind } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
+/** The table for lessons, story scenes and missions is 12 studs each way. */
 export const PLATE = 12;
+/** The child's own worlds are much bigger. */
+export const WORLD = 32;
 
 export interface Piece {
   color: BrickColor;
@@ -28,8 +31,8 @@ const overlaps = (a: Foot, b: Foot) => a.x < b.x + b.w && b.x < a.x + a.w && a.y
 export const turned = (p: Piece): Piece => ({ ...p, w: p.d, d: p.w, ...(p.kind === 'slope' ? { face: (((p.face ?? 0) + 1) % 4) as 0 | 1 | 2 | 3 } : {}) });
 
 /** Keep a footprint on the plate. */
-export function clampToPlate(x: number, y: number, w: number, d: number): { x: number; y: number } {
-  return { x: Math.max(0, Math.min(PLATE - w, x)), y: Math.max(0, Math.min(PLATE - d, y)) };
+export function clampToPlate(x: number, y: number, w: number, d: number, size = PLATE): { x: number; y: number } {
+  return { x: Math.max(0, Math.min(size - w, x)), y: Math.max(0, Math.min(size - d, y)) };
 }
 
 /**
@@ -102,8 +105,8 @@ export function holds(bricks: Brick[], piece: Solid, ignoreId?: string): boolean
  * what the finger points at: the plate, or the top of the brick named by `brickId`.
  * To stack, point at the top of a brick; pointing beside a brick puts the piece beside it.
  */
-export function landing(bricks: Brick[], piece: Piece, spot: { x: number; y: number; brickId?: string; side?: boolean }, ignoreId?: string): Omit<Brick, 'id'> {
-  const at = clampToPlate(Math.round(spot.x - piece.w / 2), Math.round(spot.y - piece.d / 2), piece.w, piece.d);
+export function landing(bricks: Brick[], piece: Piece, spot: { x: number; y: number; brickId?: string; side?: boolean }, ignoreId?: string, size = PLATE): Omit<Brick, 'id'> {
+  const at = clampToPlate(Math.round(spot.x - piece.w / 2), Math.round(spot.y - piece.d / 2), piece.w, piece.d, size);
   const under = spot.brickId && spot.brickId !== ignoreId ? bricks.find((b) => b.id === spot.brickId) : undefined;
   // Touching the side of a brick means "beside it, at its level"; touching its top means "on it".
   const height = under ? (spot.side ? under.z : topOf(under)) : 0;
@@ -113,11 +116,11 @@ export function landing(bricks: Brick[], piece: Piece, spot: { x: number; y: num
   if (taken(at.x, at.y)) {
     // A neighbour is in the way at this height. Rather than climb onto it, shift a little so
     // the brick sits NEXT to it, as long as it still covers the stud under the finger.
-    const px = Math.max(0, Math.min(PLATE - 1, Math.floor(spot.x)));
-    const py = Math.max(0, Math.min(PLATE - 1, Math.floor(spot.y)));
+    const px = Math.max(0, Math.min(size - 1, Math.floor(spot.x)));
+    const py = Math.max(0, Math.min(size - 1, Math.floor(spot.y)));
     let bestShift = Infinity;
-    for (let x = Math.max(0, px - piece.w + 1); x <= Math.min(PLATE - piece.w, px); x++) {
-      for (let y = Math.max(0, py - piece.d + 1); y <= Math.min(PLATE - piece.d, py); y++) {
+    for (let x = Math.max(0, px - piece.w + 1); x <= Math.min(size - piece.w, px); x++) {
+      for (let y = Math.max(0, py - piece.d + 1); y <= Math.min(size - piece.d, py); y++) {
         const shift = Math.abs(x - at.x) + Math.abs(y - at.y);
         if (shift < bestShift && !taken(x, y)) {
           bestShift = shift;
@@ -148,11 +151,11 @@ export function isFree(bricks: Brick[], id: string): boolean {
 }
 
 /** Move a free brick by whole studs, or turn it. It slides at its own height, so it can go under a bridge. */
-export function replaced(bricks: Brick[], id: string, change: { dx?: number; dy?: number; turn?: boolean }): Brick[] {
+export function replaced(bricks: Brick[], id: string, change: { dx?: number; dy?: number; turn?: boolean }, size = PLATE): Brick[] {
   const b = bricks.find((x) => x.id === id);
   if (!b || !isFree(bricks, id)) return bricks;
   const next = change.turn ? turned(b) : b;
-  const at = clampToPlate(b.x + (change.dx ?? 0), b.y + (change.dy ?? 0), next.w, next.d);
+  const at = clampToPlate(b.x + (change.dx ?? 0), b.y + (change.dy ?? 0), next.w, next.d, size);
   const foot = { ...at, w: next.w, d: next.d, kind: b.kind };
   const moved: Brick = { ...b, ...next, ...at, z: settleLayer(bricks, foot, b.z, id) };
   return bricks.map((x) => (x.id === id ? moved : x));

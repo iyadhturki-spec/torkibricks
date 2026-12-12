@@ -10,10 +10,10 @@ const base = process.env.BASE || 'http://localhost:4173';
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   const tap = async (id) => { await page.locator(`[data-testid="${id}"]:visible`).first().click(); await page.waitForTimeout(120); };
   const at = async (x, y, layer = 0) => {
-    const p = await page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x, y, l * 3), [x, y, layer]);
+    const p = await page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x + 10, y + 10, l * 3), [x, y, layer]  /* the meadow is 32 wide: these places are in its middle */);
     await page.mouse.click(p.x, p.y); await page.waitForTimeout(350);
   };
-  const bricks = () => page.evaluate(() => JSON.parse(localStorage.getItem('torkibricks:world.v2.meadow') || '[]').map((b) => `${b.w}x${b.d}@${b.x},${b.y},z${b.z}`));
+  const bricks = () => page.evaluate(() => JSON.parse(localStorage.getItem('torkibricks:world.v3.meadow') || '[]').map((b) => `${b.w}x${b.d}@${b.x},${b.y},z${b.z}`));
   await page.goto(base);
   await page.waitForSelector('[data-testid="map-free"]', { timeout: 20000 });
   await tap('map-free'); await tap('world-meadow');
@@ -30,12 +30,12 @@ const base = process.env.BASE || 'http://localhost:4173';
     if (!(await page.locator(`[data-testid="b3d-nudge-${dir}"]:visible`).count())) continue;
     await tap(`b3d-nudge-${dir}`);
     const now = (await bricks()).at(-1);
-    if (yOf(now) < yOf(before.at(-1))) { for (let i = 0; i < 4 && yOf((await bricks()).at(-1)) > 2; i++) await tap(`b3d-nudge-${dir}`); break; }
+    if (yOf(now) < yOf(before.at(-1))) { for (let i = 0; i < 4 && yOf((await bricks()).at(-1)) > 12; i++) await tap(`b3d-nudge-${dir}`); break; }
     // wrong way: undo by the opposite button
     const back = { 0: '180', 180: '0', 90: '270', 270: '90' }[dir];
     await tap(`b3d-nudge-${back}`);
   }
-  if ((await bricks()).at(-1) !== '2x2@5,2,z0') errors.push('the brick did not slide under the bridge: ' + (await bricks()).at(-1));
+  if ((await bricks()).at(-1) !== '2x2@15,12,z0') errors.push('the brick did not slide under the bridge: ' + (await bricks()).at(-1));
   console.log('under bridge ', (await bricks()).at(-1), 'was', before.at(-1));
   // Two long bricks side by side: the second tap is on the plate right beside the first.
   await tap('b3d-add'); await tap('b3d-size-2x6'); await at(4.5, 8.5); await at(4.5, 10.2);

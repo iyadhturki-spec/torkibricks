@@ -25,7 +25,9 @@ export type IconName =
   | 'pin'
   | 'undo'
   | 'globe'
-  | 'star';
+  | 'star'
+  | 'home'
+  | 'minus';
 
 const FLIP_IN_RTL: IconName[] = ['back', 'next', 'play', 'undo'];
 
@@ -39,6 +41,8 @@ export function Icon({ name, size = 24, tint = color.ink }: { name: IconName; si
       {name === 'back' && <Path d="M14.5 5 8 12l6.5 7" {...s} />}
       {name === 'next' && <Path d="M9.5 5 16 12l-6.5 7" {...s} />}
       {name === 'plus' && <Path d="M12 5v14M5 12h14" {...s} />}
+      {name === 'minus' && <Path d="M5 12h14" {...s} />}
+      {name === 'home' && <Path d="M4 11.5 12 4.5l8 7M6.5 10v9.5h11V10M10.5 19.5v-5h3v5" {...s} />}
       {name === 'check' && <Path d="M5 12.5 10 17.5 19 7" {...s} />}
       {name === 'close' && <Path d="M6 6l12 12M18 6 6 18" {...s} />}
       {name === 'lock' && (

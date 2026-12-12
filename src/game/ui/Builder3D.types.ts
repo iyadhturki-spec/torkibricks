@@ -7,6 +7,8 @@ export interface Builder3DProps {
   sizes: [number, number][];
   /** The kinds of piece on offer. Left out: bricks only, in the `sizes` given. Other kinds come in their catalogue sizes. */
   kinds?: PieceKind[];
+  /** Studs along each side of the table. Left out: the small table, 12. A bigger table can be travelled: slide, zoom, home, little map. */
+  size?: number;
   initial?: Brick[];
   onChange?: (bricks: Brick[]) => void;
   /** Lock the table, e.g. while a goal is being shown. */

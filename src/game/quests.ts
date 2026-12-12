@@ -6,7 +6,7 @@
 import { BRICK, topOf, type Brick } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
-import { fills, PLATE } from './build3d';
+import { fills, PLATE, WORLD } from './build3d';
 import { key, reach, type Look } from './missions';
 import { floorOf, heightAt, hops, type Node, type Spot, type StoryWorld } from './story';
 
@@ -246,19 +246,35 @@ export const QUESTS: Quest[] = [
 
 export const getQuest = (id: string) => QUESTS.find((q) => q.id === id);
 
-/** The child's own worlds: four lands to build on, each kept as it was left. */
+/** The child's own worlds: four big lands to build on, each kept as it was left. */
 export interface WorldLand {
   id: 'meadow' | 'lake' | 'hills' | 'snow';
   scenery: StoryWorld;
+  /** Studs along each side of the table. */
+  size: number;
   land: Brick[];
   water: Spot[];
 }
+const W = WORLD;
 export const LANDS: WorldLand[] = [
-  { id: 'meadow', scenery: 'journey', land: [], water: [] },
-  { id: 'lake', scenery: 'pond', land: [block('l1', 0, 0, 0, 12, 3, 'green'), block('l2', 0, 9, 0, 12, 3, 'green'), block('l3', 0, 3, 0, 3, 6, 'green'), block('l4', 9, 3, 0, 3, 6, 'green')], water: area(3, 8, 3, 8) },
-  { id: 'hills', scenery: 'jungle', land: [block('h1', 0, 0, 0, 5, 12, 'green'), block('h2', 0, 0, 1, 3, 12, 'brown'), block('h3', 0, 0, 2, 2, 7, 'green'), block('h4', 8, 0, 0, 4, 12, 'green')], water: area(5, 7, 0, 11) },
-  { id: 'snow', scenery: 'ice', land: [block('n1', 0, 0, 0, 12, 12, 'white'), block('n2', 0, 0, 1, 3, 3, 'blue'), block('n3', 0, 0, 2, 2, 2, 'white')], water: [] },
+  { id: 'meadow', scenery: 'journey', size: W, land: [], water: [] },
+  // Green banks all around a wide lake in the middle.
+  { id: 'lake', scenery: 'pond', size: W, land: [block('l1', 0, 0, 0, W, 8, 'green'), block('l2', 0, 24, 0, W, 8, 'green'), block('l3', 0, 8, 0, 8, 16, 'green'), block('l4', 24, 8, 0, 8, 16, 'green')], water: area(8, 23, 8, 23) },
+  // Hills in three steps on the far side, a river, and a flat bank on the near side.
+  { id: 'hills', scenery: 'jungle', size: W, land: [block('h1', 0, 0, 0, 13, W, 'green'), block('h2', 0, 0, 1, 8, W, 'brown'), block('h3', 0, 0, 2, 5, 18, 'green'), block('h4', 20, 0, 0, 12, W, 'green')], water: area(13, 19, 0, W - 1) },
+  { id: 'snow', scenery: 'ice', size: W, land: [block('n1', 0, 0, 0, W, W, 'white'), block('n2', 0, 0, 1, 8, 8, 'blue'), block('n3', 0, 0, 2, 5, 5, 'white')], water: [] },
 ];
+/**
+ * A build from the small table, moved to the middle of the big one. Only where the ground there is
+ * the same as it was: the meadow and the snow land. The lake and the hills have a new shape, so
+ * they start fresh (the old build stays in storage, untouched).
+ */
+export function carryOver(land: WorldLand, old: Brick[]): Brick[] {
+  if (land.id !== 'meadow' && land.id !== 'snow') return [];
+  const by = (land.size - PLATE) / 2;
+  return old.map((b) => ({ ...b, x: b.x + by, y: b.y + by }));
+}
+
 export const getLand = (id: string) => LANDS.find((l) => l.id === id);
 
 /** The friends who live in the child's worlds: Torki, and one more for every quest that is done. */
@@ -269,18 +285,23 @@ export function friendStarts(land: WorldLand, built: Brick[], count: number): No
   const all = [...land.land, ...built];
   const wet = new Set(land.water.map((s) => `${s.x},${s.y}`));
   const out: Node[] = [];
-  for (let i = 0; out.length < count && i < PLATE * PLATE; i++) {
-    const x = PLATE - 1 - ((i * 5) % PLATE);
-    const y = (i * 7 + 3 + Math.floor(i / PLATE)) % PLATE;
-    const layer = heightAt(all, x, y);
-    if ((layer > 0 || !wet.has(`${x},${y}`)) && !out.some((o) => o.x === x && o.y === y)) out.push({ x, y, layer });
+  // They gather near the middle, where the world opens, and spread further out only when it is full or wet there.
+  for (let ring = 0; out.length < count && ring <= (land.size - PLATE) / 2; ring += 4) {
+    const span = Math.min(land.size, PLATE + ring * 2);
+    const from = Math.floor((land.size - span) / 2);
+    for (let i = 0; out.length < count && i < span * span; i++) {
+      const x = from + span - 1 - ((i * 5) % span);
+      const y = from + ((i * 7 + 3 + Math.floor(i / span)) % span);
+      const layer = heightAt(all, x, y);
+      if ((layer > 0 || !wet.has(`${x},${y}`)) && !out.some((o) => o.x === x && o.y === y)) out.push({ x, y, layer });
+    }
   }
   return out;
 }
 
 /** One friend takes one hop to a place next to him, or stays. `pick` is a number from 0 up to 1. */
 export function wander(land: WorldLand, built: Brick[], at: Node, taken: Spot[], pick: number): Node {
-  const floor = floorOf(land, built, taken);
+  const floor = floorOf(land, built, taken, false, land.size);
   const options: Node[] = [];
   for (const [dx, dy] of [
     [1, 0],

@@ -14,7 +14,8 @@ const tag = process.env.TAG || '';
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   const shot = async (name) => { await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, `${tag}3d-${name}.png`) }); };
   const tap = async (id) => { await page.locator(`[data-testid="${id}"]:visible`).first().click(); };
-  const at = (x, y, layer) => page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x, y, l * 3), [x, y, layer]);
+  let off = 10; // the meadow is 32 wide: its middle starts at stud 10
+  const at = (x, y, layer) => page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x, y, l * 3), [x + off, y + off, layer]);
   const place = async (x, y, layer) => { await page.locator('[data-testid="b3d-canvas"]').scrollIntoViewIfNeeded(); await page.waitForTimeout(100); const p = await at(x, y, layer); await page.mouse.click(p.x, p.y); await page.waitForTimeout(150); };
 
   await page.goto(base);
@@ -40,18 +41,19 @@ const tag = process.env.TAG || '';
   await shot('04-free-orbit');
   // Drag the loose green brick with the pointer to a new place.
   await tap('b3d-view-left');
-  const bricksBefore = await page.evaluate(() => localStorage.getItem('torkibricks:world.v2.meadow'));
+  const bricksBefore = await page.evaluate(() => localStorage.getItem('torkibricks:world.v3.meadow'));
   const g = JSON.parse(bricksBefore).find((b) => b.color === 'green');
-  const from = await at(g.x + g.w / 2, g.y + g.d / 2, 1); const to = await at(2.5, 9.5, 0);
+  const from = await at(g.x - 10 + g.w / 2, g.y - 10 + g.d / 2, 1); const to = await at(2.5, 9.5, 0);
   await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 6 }); await shot('04b-dragging'); await page.mouse.move(to.x, to.y, { steps: 6 }); await page.mouse.up();
   await page.waitForTimeout(500);
-  const g2 = JSON.parse(await page.evaluate(() => localStorage.getItem('torkibricks:world.v2.meadow'))).find((b) => b.color === 'green');
+  const g2 = JSON.parse(await page.evaluate(() => localStorage.getItem('torkibricks:world.v3.meadow'))).find((b) => b.color === 'green');
   console.log('dragged green from', g.x, g.y, 'to', g2.x, g2.y);
   await shot('04c-dragged');
   await page.goBack(); await page.waitForTimeout(400);
   if (!(await page.locator('[data-testid="island-space"]:visible').count())) await page.goBack();
 
   // Level 1 by hand: the little tower, on a fresh game.
+  off = 0;
   await page.waitForSelector('[data-testid="island-space"]:visible');
   await tap('island-space'); await tap('level-1');
   await page.waitForSelector('[data-testid="b3d-canvas"]');

@@ -15,10 +15,10 @@ const KINDS = ['brick', 'plate', 'tile', 'slope', 'round', 'arch', 'panel', 'win
   const tap = async (id) => { const el = page.locator(`[data-testid="${id}"]:visible`).first(); await el.scrollIntoViewIfNeeded(); await el.click(); await page.waitForTimeout(200); };
   const at = async (x, y, layer = 0) => {
     await page.locator('[data-testid="b3d-canvas"]').scrollIntoViewIfNeeded(); await page.waitForTimeout(100);
-    const p = await page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x, y, l), [x, y, layer]);
+    const p = await page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x + 10, y + 10, l), [x, y, layer]);
     await page.mouse.click(p.x, p.y); await page.waitForTimeout(250);
   };
-  const bricks = () => page.evaluate(() => JSON.parse(localStorage.getItem('torkibricks:world.v2.meadow') || '[]'));
+  const bricks = () => page.evaluate(() => JSON.parse(localStorage.getItem('torkibricks:world.v3.meadow') || '[]'));
   await page.waitForSelector('[data-testid="map-free"]', { timeout: 20000 });
   if (process.env.APP_LANG === 'ar') await tap('map-language');
   await tap('map-free'); await tap('world-meadow');
@@ -29,7 +29,7 @@ const KINDS = ['brick', 'plate', 'tile', 'slope', 'round', 'arch', 'panel', 'win
     const sizes = await page.locator('[data-testid^="b3d-size-"]:visible').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
     if (!sizes.length) { errors.push('no sizes for ' + kind); continue; }
     await tap(sizes[Math.min(1, sizes.length - 1)]);
-    await at(1 + (i % 5) * 2.1, i < 5 ? 1.5 : 5.5);
+    await at(1 + (i % 5) * 2.1, i < 5 ? 6.5 : 1.5); // the low kinds in front, the tall ones behind
     const list = await bricks();
     if ((list.at(-1)?.kind ?? 'brick') !== kind || list.length !== i + 1) errors.push(`${kind} was not placed: ${JSON.stringify(list.at(-1))}`);
   }
@@ -39,10 +39,10 @@ const KINDS = ['brick', 'plate', 'tile', 'slope', 'round', 'arch', 'panel', 'win
   const list = await bricks();
   const tile = list.find((b) => b.kind === 'tile'); const plate = list.find((b) => b.kind === 'plate');
   await tap('b3d-kind-brick'); await tap('b3d-size-1x1');
-  await at(tile.x + 0.5, tile.y + 0.5, 1);
+  await at(tile.x - 10 + 0.5, tile.y - 10 + 0.5, 1);
   if ((await bricks()).length !== list.length) errors.push('a brick went onto a tile: ' + JSON.stringify((await bricks()).at(-1)));
   console.log('on tile:', (await page.locator('[data-testid="b3d-hint"]:visible').first().innerText()).slice(0, 80));
-  await at(plate.x + 0.5, plate.y + 0.5, 1);
+  await at(plate.x - 10 + 0.5, plate.y - 10 + 0.5, 1);
   const onPlate = (await bricks()).at(-1);
   if (onPlate.z !== 1 || (await bricks()).length !== list.length + 1) errors.push('a brick did not land on the plate: ' + JSON.stringify(onPlate));
   // Colours: all 24 offered.
