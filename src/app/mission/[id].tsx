@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import type { Brick } from '@/domain/challenges';
 import { Brickling, Button, Chunky, color, IconButton, Screen, space, Torki, Txt } from '@/design';
-import { begin, chaserAt, getMission, MISSIONS, missionStars, step, type Mission } from '@/game/missions';
+import { begin, chaserAt, getMission, missionAfter, missionStars, step, type Mission } from '@/game/missions';
 import { useGame } from '@/game/progress';
 import { cheer, click, nope, splash, thud } from '@/game/sound';
 import { heightAt } from '@/game/story';
@@ -125,7 +125,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
   }, [mission, run]);
 
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  const next = MISSIONS[MISSIONS.findIndex((m) => m.id === mission.id) + 1];
+  const next = missionAfter(mission.id);
   const used = built.length - loose;
   const again = () => {
     setRun(begin(mission, run));

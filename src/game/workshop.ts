@@ -5,17 +5,17 @@
  * that hold together, arms that do not tip), pattern (carry on a rule, build with symmetry) and
  * memory (look, then build without the picture).
  */
-import { BRICK, type Brick, type PieceKind } from '@/domain/challenges';
+import { BRICK, topOf, type Brick, type PieceKind } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
 import { fills, matchedCount, matchesGoal } from './build3d';
 import { filled, towerHeight, wallLength, type Progress } from './quests';
 
-export type ShopType = 'blueprint' | 'budget' | 'strong' | 'pattern' | 'memory';
-export const SHOP_TYPES: ShopType[] = ['blueprint', 'budget', 'strong', 'pattern', 'memory'];
+export type ShopType = 'blueprint' | 'budget' | 'strong' | 'pattern' | 'memory' | 'machine' | 'steps';
+export const SHOP_TYPES: ShopType[] = ['blueprint', 'budget', 'strong', 'pattern', 'memory', 'machine', 'steps'];
 export type ShopLevel = 1 | 2 | 3;
 /** A word for why a build is not there yet, shown kindly under the table. */
-export type Why = 'tooMany' | 'weak' | 'tips' | 'colours';
+export type Why = 'tooMany' | 'weak' | 'tips' | 'colours' | 'left' | 'right';
 export type Check = Progress & { why?: Why };
 
 export interface Scenario {
@@ -33,6 +33,8 @@ export interface Scenario {
   limit?: number;
   /** Memory: how long the model is shown. */
   showMs?: number;
+  /** Machine: the see-saw this challenge is about. */
+  seesaw?: Seesaw;
   check: (built: Brick[]) => Check;
 }
 
@@ -154,6 +156,54 @@ export function fourWay(built: Brick[]): { matched: number; total: number; colou
   return { matched: Math.floor(matched / BRICK), total: Math.ceil(cells.size / BRICK), colours: new Set(built.map((b) => b.color)).size };
 }
 
+/** A see-saw: a beam of studs from `from` to `to` (not counting `to`) along x, at rows `y` to `y + deep`, resting on a pivot under its middle. `top` is the height of the beam's studs. */
+export interface Seesaw {
+  from: number;
+  to: number;
+  y: number;
+  deep: number;
+  top: number;
+}
+
+/**
+ * How a see-saw leans. Every plate of every stud above the beam pushes down with its weight times
+ * its distance from the middle. Less than zero leans left (low x), more leans right, zero is level.
+ */
+export function lean(saw: Seesaw, loads: Brick[]): number {
+  const mid = (saw.from + saw.to) / 2;
+  let turn = 0;
+  for (const b of loads) {
+    for (const f of fills(b)) {
+      if (f.x < saw.from || f.x >= saw.to || f.y < saw.y || f.y >= saw.y + saw.deep) continue;
+      const weight = Math.max(0, f.to - Math.max(f.from, saw.top));
+      turn += weight * (f.x + 0.5 - mid);
+    }
+  }
+  return turn;
+}
+
+export type StepProblem = 'floats' | 'covered';
+const overlap = (a: Brick, b: Brick) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d;
+
+/**
+ * Write the steps: may this piece of the model go on now? It needs the table or a placed piece
+ * right under it, and nothing already above its place (a hand comes down from above).
+ */
+export function stepProblem(goal: Brick[], placed: string[], id: string): StepProblem | null {
+  const piece = goal.find((b) => b.id === id);
+  if (!piece) return 'floats';
+  const there = goal.filter((b) => placed.includes(b.id));
+  if (piece.z > 0 && !there.some((b) => overlap(b, piece) && topOf(b) === piece.z)) return 'floats';
+  if (there.some((b) => overlap(b, piece) && b.z >= piece.z + 1)) return 'covered';
+  return null;
+}
+
+/** Does this whole list of steps build the model, each piece in a place it can go? */
+export function stepsWork(goal: Brick[], order: string[]): boolean {
+  if (order.length !== goal.length || new Set(order).size !== goal.length) return false;
+  return order.every((id, i) => stepProblem(goal, order.slice(0, i), id) === null);
+}
+
 /** A column of one colour, exactly `high` bricks tall, on every stud of a block. */
 function columnIs(cells: Cells, x: number, y: number, w: number, d: number, high: number, c: BrickColor): boolean {
   for (let i = x; i < x + w; i++) {
@@ -203,6 +253,34 @@ const memory = (id: string, level: ShopLevel, goal: Brick[], kinds: PieceKind[],
 });
 /** Pattern blocks stand in a row, two studs apart, along y = 5. */
 const ROW_Y = 5;
+/** The see-saw of every machine challenge: ten studs long, two deep, on a pivot in the middle of the table. */
+export const SAW: Seesaw = { from: 1, to: 11, y: 5, deep: 2, top: 4 };
+const sawParts = (loads: Brick[]): Brick[] => given([p(5, 5, 0, 2, 2, 'grey'), p(1, 5, 3, 10, 2, 'white', 'plate'), ...loads]);
+const machine = (id: string, level: ShopLevel, loads: Brick[], kinds: PieceKind[], limit?: number): Scenario => {
+  const parts = sawParts(loads);
+  return {
+    id,
+    type: 'machine',
+    level,
+    kinds,
+    colors: BASIC,
+    sizes: [
+      [1, 2],
+      [2, 2],
+    ],
+    given: parts,
+    seesaw: SAW,
+    ...(limit ? { limit } : {}),
+    check: (b) => {
+      const turn = lean(SAW, [...parts, ...b]);
+      const on = b.filter((k) => fills(k).some((f) => f.to > SAW.top && f.x >= SAW.from && f.x < SAW.to && f.y >= SAW.y && f.y < SAW.y + SAW.deep)).length;
+      const why: Why | undefined = limit && b.length > limit ? 'tooMany' : turn < 0 ? 'left' : turn > 0 ? 'right' : undefined;
+      return { now: on > 0 && !why ? 1 : 0, goal: 1, done: on > 0 && !why, ...(why ? { why } : {}) };
+    },
+  };
+};
+const steps = (id: string, level: ShopLevel, goal: Brick[]): Scenario => ({ id, type: 'steps', level, kinds: BRICKS_ONLY, colors: BASIC, sizes: [], goal, check: () => ({ now: 0, goal: goal.length, done: false }) });
+
 const patternRow = (id: string, level: ShopLevel, look: { c: BrickColor; high: number }[], shown: number, total: number): Scenario => {
   const start = Array.from({ length: shown }, (_, i) => look[i % look.length]).flatMap((l, i) => Array.from({ length: l.high }, (_, k) => p(i * 2, ROW_Y, k * BRICK, 2, 2, l.c)));
   return {
@@ -315,6 +393,28 @@ export const SCENARIOS: Scenario[] = [
     ['brick', 'plate', 'round', 'slope'],
     5000,
   ),
+
+  // Machines: a see-saw is level when weight times distance is the same on both sides.
+  machine('mc-even', 1, [p(1, 5, 4, 2, 2, 'red')], ['brick']),
+  // Two bricks near the middle: one brick far out holds them.
+  machine('mc-far', 2, [p(3, 5, 4, 2, 2, 'blue'), p(3, 5, 7, 2, 2, 'blue')], ['brick'], 1),
+  machine('mc-mixed', 3, [p(1, 5, 4, 2, 2, 'red'), p(3, 5, 4, 2, 2, 'yellow', 'plate')], ['brick', 'plate'], 2),
+
+  // Write the steps: put the pieces in an order Torki can build.
+  steps('ws-tower', 1, [p(0, 0, 0, 4, 2, 'green'), p(0, 0, 3, 2, 2, 'red'), p(2, 0, 3, 2, 2, 'blue'), p(1, 0, 6, 2, 2, 'yellow')]),
+  steps('ws-gate', 2, [p(0, 0, 0, 1, 1, 'blue'), p(0, 0, 3, 1, 1, 'red'), p(3, 0, 0, 1, 1, 'blue'), p(3, 0, 3, 1, 1, 'red'), p(1, 0, 0, 2, 1, 'green', 'plate'), p(0, 0, 6, 4, 1, 'yellow', 'arch'), p(1, 0, 9, 2, 1, 'orange')]),
+  steps('ws-table', 3, [
+    p(0, 0, 0, 4, 4, 'green', 'plate'),
+    p(0, 0, 1, 1, 1, 'blue'),
+    p(3, 0, 1, 1, 1, 'blue'),
+    p(0, 3, 1, 1, 1, 'blue'),
+    p(3, 3, 1, 1, 1, 'blue'),
+    p(1, 1, 1, 2, 2, 'red', 'plate'),
+    p(1, 1, 2, 1, 1, 'yellow', 'plate'),
+    p(0, 0, 4, 4, 4, 'white', 'plate'),
+    p(1, 1, 5, 2, 2, 'orange'),
+    p(1, 1, 8, 2, 2, 'red', 'tile'),
+  ]),
 ];
 
 export const getScenario = (id: string) => SCENARIOS.find((s) => s.id === id);

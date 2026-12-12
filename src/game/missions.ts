@@ -21,13 +21,15 @@ export interface Mission {
   land: Brick[];
   water: Spot[];
   /** The friends who walk by themselves, and who waits for them at home. */
-  walkers: { look: Look; from: Spot }[];
+  walkers: { look: Look; from: Spot; swims?: boolean; climbs?: number }[];
   home: Spot;
   homeLook: Look;
   /** Stars to pick up on the way: a friend goes for the nearest one he can reach first. */
   gems?: Spot[];
   /** Things that move along a fixed track, one cell every `every` beats once `delay` beats have passed. A brick in the way stops them. */
-  chasers?: { kind: 'rock' | 'car'; track: Spot[]; delay: number; every?: number; leaves?: boolean }[];
+  chasers?: { kind: 'rock' | 'car'; track: Spot[]; delay: number; every?: number; leaves?: boolean; loops?: boolean }[];
+  /** Friends never step onto a road while something still rolls down it: they wait at the side. No bumps, but no way through either. */
+  careful?: boolean;
   /** Parts that already lie on the table and can be moved. */
   loose?: Brick[];
   colors: BrickColor[];
@@ -208,7 +210,95 @@ export const MISSIONS: Mission[] = [
   }),
 ];
 
-export const getMission = (id: string) => MISSIONS.find((m) => m.id === id);
+/** A stream of rocks down one track, one behind the other with a free cell between: nobody gets across until a brick stops them. */
+const stream = (track: Spot[], count: number): NonNullable<Mission['chasers']> => Array.from({ length: count }, (_, i) => ({ kind: 'rock' as const, track, delay: i * 2, loops: true }));
+
+/**
+ * Relay rescues, played from Torki's workshop: friends with different abilities share one table.
+ * The duck swims, the monkey climbs two bricks at once, Torki does neither. Few bricks, so the
+ * plan must use what each friend can already do.
+ */
+export const RELAYS: Mission[] = [
+  withSea({
+    // The duck swims home by herself. Only Torki needs the bridge, and one long brick is all there is.
+    id: 'relay-pond',
+    scenery: 'pond',
+    land: [block('r1', 0, 0, 0, 4, 12, 'green'), block('r2', 8, 0, 0, 4, 12, 'green')],
+    walkers: [
+      { look: { tint: 'yellow', hat: 'duck' }, from: { x: 10, y: 3 }, swims: true },
+      { look: { tint: 'blue', hat: 'torki' }, from: { x: 10, y: 8 } },
+    ],
+    home: { x: 1, y: 6 },
+    homeLook: { tint: 'white', hat: 'duck' },
+    colors: ['red', 'orange', 'blue'],
+    sizes: [
+      [2, 2],
+      [2, 4],
+    ],
+    limit: 1,
+    beat: 600,
+  }),
+  withSea({
+    // Home is two bricks up and rocks roll across the way. Two bricks can do it; one long brick, laid over the rocks' road as a step, does it all.
+    id: 'relay-ledge',
+    scenery: 'jungle',
+    land: [block('l1', 0, 0, 0, 12, 12, 'green'), block('l2', 0, 0, 1, 3, 12, 'brown'), block('l3', 0, 0, 2, 3, 12, 'green')],
+    walkers: [
+      { look: { tint: 'brown', hat: 'monkey' }, from: { x: 10, y: 4 }, climbs: 2 },
+      { look: { tint: 'blue', hat: 'torki' }, from: { x: 10, y: 8 } },
+    ],
+    home: { x: 1, y: 6 },
+    homeLook: { tint: 'black', hat: 'monkey' },
+    chasers: stream(line(5, 0, 5, 11), 6),
+    careful: true,
+    colors: ['yellow', 'orange', 'red'],
+    sizes: [
+      [1, 2],
+      [2, 2],
+      [2, 4],
+    ],
+    limit: 2,
+    par: 1,
+    beat: 600,
+  }),
+  withSea({
+    // Three friends, two stars. One star is on a rock in the water (the duck's), one is up high (the monkey's).
+    id: 'relay-three',
+    scenery: 'pond',
+    land: [
+      block('h1', 0, 0, 0, 5, 12, 'green'),
+      block('h2', 9, 0, 0, 3, 12, 'green'),
+      block('h3', 6, 1, 0, 1, 1, 'grey'),
+      block('h4', 0, 9, 1, 2, 3, 'brown'),
+      block('h5', 0, 9, 2, 2, 3, 'green'),
+    ],
+    walkers: [
+      { look: { tint: 'yellow', hat: 'duck' }, from: { x: 10, y: 2 }, swims: true },
+      { look: { tint: 'brown', hat: 'monkey' }, from: { x: 10, y: 6 }, climbs: 2 },
+      { look: { tint: 'blue', hat: 'torki' }, from: { x: 10, y: 9 } },
+    ],
+    home: { x: 1, y: 4 },
+    homeLook: { tint: 'white', hat: 'rabbit' },
+    gems: [
+      { x: 6, y: 1 },
+      { x: 0, y: 10 },
+    ],
+    chasers: stream(line(3, 0, 3, 11), 6),
+    careful: true,
+    colors: ['blue', 'purple', 'white'],
+    sizes: [
+      [1, 2],
+      [2, 2],
+      [2, 4],
+    ],
+    limit: 2,
+    beat: 600,
+  }),
+];
+
+export const getMission = (id: string) => [...MISSIONS, ...RELAYS].find((m) => m.id === id);
+/** The mission that follows this one in its own list. */
+export const missionAfter = (id: string) => [MISSIONS, RELAYS].map((list) => list[list.findIndex((m) => m.id === id) + 1 || -1]).find(Boolean);
 
 export interface Run {
   beat: number;
@@ -245,7 +335,7 @@ export const key = (n: Node) => `${n.x},${n.y},${n.layer}`;
 const far = (a: Spot, b: Spot) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 /** Every place a friend can get to from here, with how he got there. He hops one cell and climbs or drops one layer at a time. */
-export function reach(floor: (x: number, y: number, layer: number) => boolean, from: Node) {
+export function reach(floor: (x: number, y: number, layer: number) => boolean, from: Node, climb = 1) {
   const came = new Map<string, { node: Node; from: Node | null; steps: number }>([[key(from), { node: from, from: null, steps: 0 }]]);
   const queue = [from];
   while (queue.length > 0) {
@@ -257,7 +347,7 @@ export function reach(floor: (x: number, y: number, layer: number) => boolean, f
       [0, -1],
       [1, 0],
     ]) {
-      for (const dl of hops()) {
+      for (const dl of hops(climb)) {
         const next = { x: here.x + dx, y: here.y + dy, layer: here.layer + dl };
         if (next.layer < 0 || came.has(key(next)) || !floor(next.x, next.y, next.layer)) continue;
         came.set(key(next), { node: next, from: here, steps });
@@ -290,6 +380,7 @@ export function step(m: Mission, run: Run, built: Brick[]): { run: Run; happened
     const def = m.chasers![n];
     if (c.stopped || c.gone || beat <= def.delay || (beat - def.delay - 1) % (def.every ?? 1) !== 0) return c;
     const next = def.track[c.i + 1];
+    if (!next && def.loops) return { ...c, i: 0 };
     if (!next) return def.leaves ? { ...c, gone: true } : { ...c, stopped: true };
     const to = on(m, next);
     if (!open(to.x, to.y, to.layer)) {
@@ -306,11 +397,30 @@ export function step(m: Mission, run: Run, built: Brick[]): { run: Run; happened
   }
 
   const gems = [...run.gems];
-  const floor = floorOf(m, built, rolling.map((r) => r.at));
+  // Careful friends keep off every cell a rolling thing can still get to.
+  const live = m.careful
+    ? chasers.flatMap((c, n) => {
+        if (c.stopped || c.gone) return [];
+        const track = m.chasers![n].track;
+        const out: Spot[] = [];
+        // From where it is now to whatever stops it; one that comes round again also from the start.
+        for (const start of m.chasers![n].loops ? [c.i, 0] : [c.i]) {
+          for (let i = start; i < track.length; i++) {
+            const to = on(m, track[i]);
+            if (i > start && !open(to.x, to.y, to.layer)) break;
+            out.push(track[i]);
+          }
+        }
+        return out;
+      })
+    : [];
+  const banned = [...rolling.map((r) => r.at), ...live];
+  const floor = floorOf(m, built, banned);
   const home = on(m, m.home);
-  const walkers = run.walkers.map((w) => {
+  const swimFloor = floorOf(m, built, banned, true);
+  const walkers = run.walkers.map((w, n) => {
     if (w.home) return w;
-    const came = reach(floor, w.at);
+    const came = reach(m.walkers[n].swims ? swimFloor : floor, w.at, m.walkers[n].climbs ?? 1);
     const left = (m.gems ?? []).map((g, i) => ({ node: on(m, g), i })).filter((g) => !gems[g.i]);
     const here = left.find((g) => key(g.node) === key(w.at));
     if (here) {

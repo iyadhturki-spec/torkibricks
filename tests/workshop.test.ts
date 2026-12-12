@@ -1,7 +1,7 @@
 import type { Brick } from '@/domain/challenges';
 import { collides, holds } from '@/game/build3d';
 import { KIND_SIZES } from '@/game/catalogue';
-import { balance, fourWay, getScenario, SCENARIOS, SHOP_TYPES, shopStars, suggested, views, viewsMatched, weakJoints } from '@/game/workshop';
+import { balance, fourWay, getScenario, lean, SAW, SCENARIOS, SHOP_TYPES, shopStars, stepProblem, stepsWork, suggested, views, viewsMatched, weakJoints } from '@/game/workshop';
 import { ar } from '@/i18n/ar';
 import { en } from '@/i18n/en';
 
@@ -30,6 +30,11 @@ const WIN: Record<string, Brick[]> = {
   'mm-four': moved(goalOf('mm-four'), 3, 3),
   'mm-six': moved(goalOf('mm-six'), 2, 6),
   'mm-eight': moved(goalOf('mm-eight'), 6, 1),
+  // The same brick, as far out on the other side.
+  'mc-even': [b(9, 5, 4, 2, 2)],
+  // Two bricks two studs from the middle are held by one brick four studs out.
+  'mc-far': [b(9, 5, 4, 2, 2, 'yellow')],
+  'mc-mixed': [b(9, 5, 4, 2, 2), b(7, 5, 4, 2, 2, 'blue', 'plate')],
 };
 const recolour = (list: Brick[], i: number, color: Brick['color']) => list.map((k, at) => (at === i ? { ...k, color } : k));
 const NEAR: Record<string, Brick[]> = {
@@ -52,6 +57,23 @@ const NEAR: Record<string, Brick[]> = {
   'mm-six': WIN['mm-six'].map((k) => (k.kind === 'tile' ? { ...k, kind: 'plate' as const } : k)),
   // The slope turned the wrong way.
   'mm-eight': WIN['mm-eight'].map((k) => (k.kind === 'slope' ? { ...k, face: 2 as const } : k)),
+  // One stud too near the middle.
+  'mc-even': [b(8, 5, 4, 2, 2)],
+  'mc-far': [b(7, 5, 4, 2, 2, 'yellow')],
+  // Level, but with three pieces.
+  'mc-mixed': [b(8, 5, 4, 2, 2), b(8, 5, 7, 2, 2, 'blue', 'plate'), b(6, 5, 4, 2, 2, 'blue', 'plate')],
+};
+/** Write the steps: the cards (by their place in the model) in an order that works, and one that goes wrong at its last card. */
+const BUILDS = SCENARIOS.filter((s) => s.type !== 'steps');
+const WRITTEN = SCENARIOS.filter((s) => s.type === 'steps');
+const order = (id: string) => goalOf(id).map((k, i) => ({ k, i })).sort((a, c) => a.k.z - c.k.z || a.i - c.i).map((x) => x.i);
+const STEPS: Record<string, { win: number[]; slip: number[] }> = {
+  // The top brick before the bricks it stands on.
+  'ws-tower': { win: order('ws-tower'), slip: [0, 3] },
+  // The arch before the plate that stands under it.
+  'ws-gate': { win: order('ws-gate'), slip: [0, 2, 1, 3, 5, 4] },
+  // The roof before the little table under it.
+  'ws-table': { win: order('ws-table'), slip: [0, 1, 2, 3, 4, 7, 5] },
 };
 /** Can it be built by hand, piece by piece from the bottom: nothing shares space and everything grips? */
 function buildable(list: Brick[], land: Brick[] = []): boolean {
@@ -64,7 +86,7 @@ function buildable(list: Brick[], land: Brick[] = []): boolean {
 }
 
 // The browser check plays these same builds: tools/workshop-answers.json is written from here with DUMP_ANSWERS=1.
-const ANSWERS = JSON.stringify({ WIN, NEAR });
+const ANSWERS = JSON.stringify({ WIN, NEAR, STEPS });
 if (process.env.DUMP_ANSWERS) require('fs').writeFileSync(require('path').join(process.cwd(), 'tools', 'workshop-answers.json'), ANSWERS);
 
 describe("Torki's workshop", () => {
@@ -74,10 +96,10 @@ describe("Torki's workshop", () => {
 
   it('has three levels of every type', () => {
     for (const type of SHOP_TYPES) expect(SCENARIOS.filter((s) => s.type === type).map((s) => s.level)).toEqual([1, 2, 3]);
-    expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(15);
+    expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(21);
   });
 
-  it.each(SCENARIOS.map((s) => s.id))('%s: starts undone, has a winning build that can be built by hand, and a near miss that does not win', (id) => {
+  it.each(BUILDS.map((s) => s.id))('%s: starts undone, has a winning build that can be built by hand, and a near miss that does not win', (id) => {
     const s = getScenario(id)!;
     expect(s.check([]).done).toBe(false);
     const won = s.check(WIN[id]);
@@ -88,7 +110,7 @@ describe("Torki's workshop", () => {
     expect(s.check(NEAR[id]).done).toBe(false);
   });
 
-  it.each(SCENARIOS.map((s) => s.id))('%s: the winning build only uses pieces on offer', (id) => {
+  it.each(BUILDS.map((s) => s.id))('%s: the winning build only uses pieces on offer', (id) => {
     const s = getScenario(id)!;
     for (const k of WIN[id]) {
       const kind = k.kind ?? 'brick';
@@ -153,9 +175,47 @@ describe("Torki's workshop", () => {
     expect(fourWay(NEAR['pt-star']).matched).toBeLessThan(fourWay(NEAR['pt-star']).total);
   });
 
+  it('a see-saw is level when weight times distance is the same on both sides', () => {
+    expect(lean(SAW, [])).toBe(0);
+    expect(lean(SAW, [b(1, 5, 4, 2, 2)])).toBeLessThan(0);
+    expect(lean(SAW, [b(1, 5, 4, 2, 2), b(9, 5, 4, 2, 2)])).toBe(0);
+    // Twice the weight at half the distance.
+    expect(lean(SAW, [b(3, 5, 4, 2, 2), b(3, 5, 7, 2, 2), b(9, 5, 4, 2, 2)])).toBe(0);
+    // A brick weighs three plates.
+    expect(lean(SAW, [b(1, 5, 4, 2, 2), b(9, 5, 4, 2, 2, 'red', 'plate'), b(9, 5, 5, 2, 2, 'red', 'plate'), b(9, 5, 6, 2, 2, 'red', 'plate')])).toBe(0);
+    // A piece standing on the table beside the beam weighs nothing on it.
+    expect(lean(SAW, [b(1, 8, 0, 2, 2), b(1, 8, 3, 2, 2)])).toBe(0);
+    expect(getScenario('mc-even')!.check(NEAR['mc-even']).why).toBe('left');
+    expect(getScenario('mc-even')!.check([b(9, 5, 4, 2, 2), b(9, 5, 7, 2, 2)]).why).toBe('right');
+    expect(getScenario('mc-mixed')!.check(NEAR['mc-mixed']).why).toBe('tooMany');
+    // An empty see-saw with a level beam is not a win: something must be put on.
+    expect(getScenario('mc-even')!.check([b(0, 0, 0, 2, 2)]).done).toBe(false);
+  });
+
+  it.each(WRITTEN.map((s) => s.id))('%s: has an order that works and one that goes wrong', (id) => {
+    const goal = goalOf(id);
+    const ids = (list: number[]) => list.map((i) => goal[i].id);
+    expect(stepsWork(goal, ids(STEPS[id].win))).toBe(true);
+    const slip = ids(STEPS[id].slip);
+    slip.slice(0, -1).forEach((x, i) => expect(stepProblem(goal, slip.slice(0, i), x)).toBeNull());
+    expect(stepProblem(goal, slip.slice(0, -1), slip[slip.length - 1])).not.toBeNull();
+    // The model itself can be built by hand in the winning order.
+    expect(buildable(goal)).toBe(true);
+    expect(stepsWork(goal, ids(STEPS[id].win).reverse())).toBe(false);
+  });
+
+  it('a step is refused when nothing is under it, or something is already above it', () => {
+    const gate = goalOf('ws-gate');
+    expect(stepProblem(gate, [], gate[1].id)).toBe('floats');
+    expect(stepProblem(gate, [gate[0].id], gate[1].id)).toBeNull();
+    // The plate under the arch, once the arch is on.
+    expect(stepProblem(gate, [gate[0].id, gate[1].id, gate[2].id, gate[3].id, gate[5].id], gate[4].id)).toBe('covered');
+    expect(stepsWork(gate, gate.map((k) => k.id).slice(0, 3))).toBe(false);
+  });
+
   it('stars and the next thing to try', () => {
     expect([shopStars(0), shopStars(1), shopStars(5)]).toEqual([3, 2, 1]);
-    expect(suggested({})).toEqual(['bp-step', 'bg-tall', 'st-wall', 'pt-row', 'mm-four']);
-    expect(suggested({ 'shop-bp-step': 3, 'shop-bg-tall': 2, 'shop-bg-wall': 3, 'shop-bg-three': 3 })).toEqual(['bp-gate', 'st-wall', 'pt-row', 'mm-four']);
+    expect(suggested({})).toEqual(['bp-step', 'bg-tall', 'st-wall', 'pt-row', 'mm-four', 'mc-even', 'ws-tower']);
+    expect(suggested({ 'shop-bp-step': 3, 'shop-bg-tall': 2, 'shop-bg-wall': 3, 'shop-bg-three': 3 })).toEqual(['bp-gate', 'st-wall', 'pt-row', 'mm-four', 'mc-even', 'ws-tower']);
   });
 });
