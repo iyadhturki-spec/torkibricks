@@ -2,7 +2,7 @@ import { Torki } from '@/design/art/Torki';
 import { router, type Href } from 'expo-router';
 import { useWindowDimensions, View } from 'react-native';
 
-import { BrickView, Brickling, Button, Chunky, color, Icon, Screen, space, tone, Txt } from '@/design';
+import { BrickView, Brickling, Button, Chunky, color, Icon, Screen, space, tone, Txt, IconButton } from '@/design';
 import { ISLANDS, modelBricks, WEEKLY } from '@/game/levels';
 import { MISSIONS } from '@/game/missions';
 import { doneOnIsland, stickers, useGame } from '@/game/progress';
@@ -28,6 +28,8 @@ export default function IslandMap() {
   const stars = useGame((s) => s.stars);
   const weeklyBest = useGame((s) => s.bestMs[WEEKLY.id]);
   const streak = useGame((s) => s.streak);
+  const music = useGame((s) => s.music);
+  const setMusicOn = useGame((s) => s.setMusicOn);
   const roomy = useWindowDimensions().width >= 480;
   const book = stickers(stars);
   // A child who has not won anything yet gets a hello from Turki and one big button to begin.
@@ -55,6 +57,7 @@ export default function IslandMap() {
             {streak > 1 ? t('game.streak', { count: streak }) : t('game.tagline')}
           </Txt>
         </View>
+        <IconButton icon={music ? 'music' : 'musicOff'} label={t(music ? 'game.musicOn' : 'game.musicOff')} tone={music ? 'card' : 'quiet'} onPress={() => setMusicOn(!music)} testID={music ? 'map-music' : 'map-music-off'} />
         <Button label={t('game.language')} icon="globe" tone="card" onPress={() => setLanguage(language === 'ar' ? 'en' : 'ar')} testID="map-language" />
       </View>
 

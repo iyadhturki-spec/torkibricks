@@ -23,7 +23,7 @@ const base = process.env.BASE || 'http://localhost:4173';
   console.log('legs + bridge', await bricks());
   // A small brick in front of the bridge, then the arrows push it under.
   await tap('b3d-size-2x2'); await at(6, 6.4);
-  await tap('b3d-move');
+  // The brick just put down is still in the hand, so the arrows work straight away.
   const before = await bricks();
   const yOf = (text) => Number(text.split('@')[1].split(',')[1]);
   for (const dir of ['0', '90', '180', '270']) {

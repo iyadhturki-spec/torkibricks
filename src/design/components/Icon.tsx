@@ -28,7 +28,9 @@ export type IconName =
   | 'star'
   | 'home'
   | 'minus'
-  | 'camera';
+  | 'camera'
+  | 'music'
+  | 'musicOff';
 
 const FLIP_IN_RTL: IconName[] = ['back', 'next', 'play', 'undo'];
 
@@ -46,6 +48,14 @@ export function Icon({ name, size = 24, tint = color.ink }: { name: IconName; si
         <>
           <Path d="M4.5 8.5h3l1.5-2.5h6l1.5 2.5h3A1.5 1.5 0 0 1 21 10v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18v-8a1.5 1.5 0 0 1 1.5-1.5Z" {...s} />
           <Circle cx="12" cy="13.5" r="3.3" {...s} />
+        </>
+      )}
+      {(name === 'music' || name === 'musicOff') && (
+        <>
+          <Path d="M9.5 17.5V6.5l9-2v11" {...s} />
+          <Circle cx="7" cy="17.5" r="2.5" {...s} />
+          <Circle cx="16" cy="15.5" r="2.5" {...s} />
+          {name === 'musicOff' ? <Path d="M4 4l16 16" {...s} /> : null}
         </>
       )}
       {name === 'minus' && <Path d="M5 12h14" {...s} />}

@@ -354,6 +354,8 @@ export const en = {
   },
   game: {
     tagline: 'Build, think, play.',
+    musicOn: 'Music: on',
+    musicOff: 'Music: off',
     welcome: { title: 'Hi, I am Torki!', body: 'Let us build with bricks. Tap the green button and copy my first model.', start: 'Start building' },
     pick: 'Pick an island',
     islands: { space: 'Space Island', ocean: 'Ocean Island', desert: 'Desert Island', jungle: 'Jungle Island', city: 'City Island', snow: 'Snow Island' },
@@ -480,7 +482,7 @@ export const en = {
       travel: 'Slide with two fingers to travel. Pinch to come closer.',
       addHint: 'Tap to place. Drag a brick to move it. Drag the table to look around.',
       moveHint: 'Tap a brick to pick it up.',
-      moveHint2: 'Tap where it should go, or use the arrows.',
+      moveHint2: 'Tap where it should go, or use the arrows. Tap it again to let go.',
       stuck: 'Take the bricks on top off first.',
       limit: 'No more bricks here. Move one you already have.',
       smooth: 'This top is smooth, with no studs to hold on to. Pick a spot with studs.',

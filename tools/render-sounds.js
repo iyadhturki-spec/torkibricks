@@ -75,24 +75,23 @@ save('siren', 0.7, (b) => [660, 880, 660, 880].forEach((f, i) => tone(b, i * 0.1
 save('splash', 0.4, (b) => { noise(b, 0, 0.35, 2600, 0.5); tone(b, 0.05, 900, 300, 0.3, 0.12); }, 0.6);
 save('thud', 0.4, (b) => { tone(b, 0, 140, 55, 0.35, 0.4); noise(b, 0, 0.12, 500, 0.6); }, 0.8);
 
-// One loop of every tune, from the same notes the browser plays (src/game/tunes.json; the recipe mirrors notesAt in tunes.ts).
+// The whole song of every tune, from the very same recipe the browser plays: notesAt in
+// src/game/tunes.ts is read here as it is written, so the two can never drift apart.
+// Songs are long, so they are kept as small AAC files (.m4a) instead of WAV.
+const ts = require('typescript');
+const { execFileSync } = require('child_process');
 const TUNES = require('../src/game/tunes.json');
-const pitch = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '..', 'src', 'game', 'tunes.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
+const tunes = { exports: {} };
+new Function('module', 'exports', 'require', code)(tunes, tunes.exports, (name) => (name === './tunes.json' ? TUNES : require(name)));
+const { notesAt, songSteps } = tunes.exports;
 for (const [name, tune] of Object.entries(TUNES)) {
-  const perChord = tune.shape.length;
-  const total = tune.chords.length * perChord;
-  save(`music-${name}`, total * tune.beat, (b) => {
-    for (let s = 0; s < total; s++) {
-      const chord = tune.chords[Math.floor(s / perChord)];
-      const i = s % perChord;
-      note(b, s * tune.beat, pitch(chord[tune.shape[i]]), tune.beat * 2.2, 0.28, 'sine');
-      if (i % tune.bassEvery === 0) note(b, s * tune.beat, pitch(chord[0] - 12), tune.beat * (tune.bassEvery - 1), 0.55, 'triangle');
-      const m = tune.melody[s];
-      if (m) {
-        let held = 1;
-        while (held < 8 && !tune.melody[(s + held) % total]) held++;
-        note(b, s * tune.beat, pitch(m), tune.beat * (held + 0.6), tune.lead === 'sine' ? 0.5 : 0.36, tune.lead);
-      }
-    }
+  const steps = songSteps(tune);
+  save(`music-${name}`, steps * tune.beat, (b) => {
+    for (let s = 0; s < steps; s++) for (const n of notesAt(tune, s)) note(b, s * tune.beat, n.freq, n.length, n.gain, n.voice);
   }, 0.8);
+  const wav = path.join(out, `music-${name}.wav`);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', wav, '-c:a', 'aac', '-b:a', '64k', path.join(out, `music-${name}.m4a`)]);
+  fs.unlinkSync(wav);
+  console.log(`music-${name}.m4a`, `${(fs.statSync(path.join(out, `music-${name}.m4a`)).size / 1024).toFixed(0)} KB`, `${Math.round(steps * tune.beat)} s`);
 }

@@ -120,7 +120,9 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         const spot = landing([...s.land, ...s.bricks], b, hit, id, size);
         if (spot.x === b.x && spot.y === b.y && spot.z === b.z) return setCarried(null);
         if (!clear(spot, id)) return;
-        commit(s.bricks.map((x) => (x.id === id ? { ...b, ...spot } : x)), id);
+        // Put down by hand: let go of it, so the next touch is free to choose any brick.
+        commit(s.bricks.map((x) => (x.id === id ? { ...b, ...spot } : x)), null);
+        dropped.current = id;
       },
       onHover: (hit: Pointed | null) => {
         const s = live.current;
@@ -173,10 +175,18 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
           }
         }
         const b = s.bricks.find((x) => x.id === s.picked);
-        if (!b || hit.brickId === b.id) return;
+        if (!b) return;
+        // A second tap on the brick in hand: changed my mind, let go of it.
+        if (hit.brickId === b.id) {
+          setPicked(null);
+          setNote(null);
+          return scene.setGhost(null);
+        }
         const spot = landing([...s.land, ...s.bricks], b, hit, b.id, size);
         if (!clear(spot, b.id)) return;
-        commit(s.bricks.map((x) => (x.id === b.id ? { ...b, ...spot } : x)), b.id);
+        // Once it is put down the hand is empty again: no shadow follows, and any brick can be chosen next.
+        commit(s.bricks.map((x) => (x.id === b.id ? { ...b, ...spot } : x)), null);
+        dropped.current = b.id;
         scene.setGhost(null);
       },
     });
@@ -425,8 +435,8 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       </Txt>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', opacity: locked ? 0.35 : 1 }}>
-        {canAdd ? <Button label={t('game.b3d.add')} icon="plus" tone={mode === 'add' ? 'ink' : 'card'} onPress={() => { setMode('add'); setNote(null); }} testID="b3d-add" /> : null}
-        <Button label={t('game.b3d.move')} tone={mode === 'move' ? 'ink' : 'card'} onPress={() => { setMode('move'); setNote(null); }} testID="b3d-move" />
+        {canAdd ? <Button label={t('game.b3d.add')} icon="plus" tone={mode === 'add' ? 'ink' : 'card'} onPress={() => { setMode('add'); setNote(null); setPicked(null); }} testID="b3d-add" /> : null}
+        <Button label={t('game.b3d.move')} tone={mode === 'move' ? 'ink' : 'card'} onPress={() => { setMode('move'); setNote(null); setPicked(null); sceneRef.current?.setGhost(null); }} testID="b3d-move" />
         {(extras ?? []).map((e) => (
           <Button key={e.id} label={e.label} tone={mode === e.id ? 'ink' : 'card'} onPress={() => { setMode(e.id); setNote(null); }} testID={`b3d-extra-${e.id}`} />
         ))}

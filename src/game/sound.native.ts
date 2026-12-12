@@ -50,12 +50,12 @@ export const thud = () => play('thud');
 /* ---------- Background music ---------- */
 
 const TUNE_FILES = {
-  map: require('../../assets/sounds/music-map.wav'),
-  play: require('../../assets/sounds/music-play.wav'),
-  story: require('../../assets/sounds/music-story.wav'),
-  mission: require('../../assets/sounds/music-mission.wav'),
-  world: require('../../assets/sounds/music-world.wav'),
-  rain: require('../../assets/sounds/music-rain.wav'),
+  map: require('../../assets/sounds/music-map.m4a'),
+  play: require('../../assets/sounds/music-play.m4a'),
+  story: require('../../assets/sounds/music-story.m4a'),
+  mission: require('../../assets/sounds/music-mission.m4a'),
+  world: require('../../assets/sounds/music-world.m4a'),
+  rain: require('../../assets/sounds/music-rain.m4a'),
 } as const;
 
 let musicOn = false;
