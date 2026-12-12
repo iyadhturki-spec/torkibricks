@@ -6,7 +6,7 @@ import { BRICK, heightOf, type Brick, type PieceKind } from '@/domain/challenges
 import { BrickView, brick as brickColors, Button, Chunky, color, IconButton, radius, space, Txt, type BrickColor } from '@/design';
 import { useT } from '@/i18n';
 
-import { holds, isFree, landing, PLATE, replaced, turned, type Piece } from '../build3d';
+import { holds, isFree, landing, landingOnTop, PLATE, replaced, turned, type Piece } from '../build3d';
 import { KIND_SIZES } from '../catalogue';
 import { joined, MODEL_MAX, stamp, toModel } from '../shelf';
 import { click, nope, unclick } from '../sound';
@@ -27,7 +27,8 @@ function Arrow({ turn }: { turn: number }) {
 }
 
 /** The 3D building table with its controls: choose a piece, turn it, tap where it goes. */
-export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, limit, kinds, size = PLATE, night, photo, ground, extras, shelf }: Builder3DProps) {
+export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, limit, kinds, size = PLATE, night, photo, ground, extras, shelf, onTop }: Builder3DProps) {
+  const land3 = onTop ? landingOnTop : landing;
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<BrickScene | null>(null);
@@ -111,13 +112,13 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         if (!b || !hit) return;
         scene.setGhost(null);
         setPicked(id);
-        setCarried(s.bricks.map((x) => (x.id === id ? { ...b, ...landing([...s.land, ...s.bricks], b, hit, id, size) } : x)));
+        setCarried(s.bricks.map((x) => (x.id === id ? { ...b, ...land3([...s.land, ...s.bricks], b, hit, id, size) } : x)));
       },
       onDragEnd: (id, hit) => {
         const s = live.current;
         const b = s.bricks.find((x) => x.id === id);
         if (!b || !hit) return setCarried(null);
-        const spot = landing([...s.land, ...s.bricks], b, hit, id, size);
+        const spot = land3([...s.land, ...s.bricks], b, hit, id, size);
         if (spot.x === b.x && spot.y === b.y && spot.z === b.z) return setCarried(null);
         if (!clear(spot, id)) return;
         // Put down by hand: let go of it, so the next touch is free to choose any brick.
@@ -127,9 +128,9 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       onHover: (hit: Pointed | null) => {
         const s = live.current;
         if (s.locked || !hit || s.extra || s.mode === 'shelf') return scene.setGhost(null);
-        if (s.mode === 'add') return scene.setGhost(landing([...s.land, ...s.bricks], s.piece, hit, undefined, size));
+        if (s.mode === 'add') return scene.setGhost(land3([...s.land, ...s.bricks], s.piece, hit, undefined, size));
         const b = s.bricks.find((x) => x.id === s.picked);
-        scene.setGhost(b && hit.brickId !== b.id ? landing([...s.land, ...s.bricks], b, hit, b.id, size) : null);
+        scene.setGhost(b && hit.brickId !== b.id ? land3([...s.land, ...s.bricks], b, hit, b.id, size) : null);
       },
       onView: (v) => setView((old) => (Math.abs(old.x - v.x) + Math.abs(old.y - v.y) > 0.2 ? { x: v.x, y: v.y } : old)),
       onTap: (tapped: Pointed | null) => {
@@ -157,7 +158,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
             return setNote('limit');
           }
           const id = newId();
-          const spot = landing([...s.land, ...s.bricks], s.piece, hit, undefined, size);
+          const spot = land3([...s.land, ...s.bricks], s.piece, hit, undefined, size);
           if (!clear(spot)) return;
           commit([...s.bricks, { id, ...spot }], id);
           return;
@@ -182,7 +183,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
           setNote(null);
           return scene.setGhost(null);
         }
-        const spot = landing([...s.land, ...s.bricks], b, hit, b.id, size);
+        const spot = land3([...s.land, ...s.bricks], b, hit, b.id, size);
         if (!clear(spot, b.id)) return;
         // Once it is put down the hand is empty again: no shadow follows, and any brick can be chosen next.
         commit(s.bricks.map((x) => (x.id === b.id ? { ...b, ...spot } : x)), null);
@@ -305,7 +306,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     const axes = sceneRef.current?.screenAxes() ?? { right: [1, 0], away: [0, -1] };
     const [dx, dy] = axes[along];
     const world = [...land, ...bricks];
-    const next = replaced(world, pickedBrick.id, { dx: dx * sign, dy: dy * sign }, size);
+    const next = replaced(world, pickedBrick.id, { dx: dx * sign, dy: dy * sign }, size, onTop);
     if (next === world) return setNote('stuck');
     if (!clear(next.find((b) => b.id === pickedBrick.id)!, pickedBrick.id)) return;
     commit(next.filter((b) => !isLand(b.id)), pickedBrick.id);
@@ -313,7 +314,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   const turnPiece = () => {
     if (pickedBrick) {
       const world = [...land, ...bricks];
-      const next = replaced(world, pickedBrick.id, { turn: true }, size);
+      const next = replaced(world, pickedBrick.id, { turn: true }, size, onTop);
       if (next === world) return setNote('stuck');
       if (!clear(next.find((b) => b.id === pickedBrick.id)!, pickedBrick.id)) return;
       commit(next.filter((b) => !isLand(b.id)), pickedBrick.id);

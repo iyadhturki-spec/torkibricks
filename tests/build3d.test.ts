@@ -120,3 +120,25 @@ describe('Under a bridge', () => {
     expect(landing([first], { color: 'yellow', w: 6, d: 2 }, { x: 5, y: 5, brickId: 'y1' })).toMatchObject({ z: 3 });
   });
 });
+
+describe('pieces that must stay on top', () => {
+  const { landingOnTop } = require('@/game/build3d');
+  // A beam three plates up on a post, like the see-saw: a whole brick fits in the gap under it.
+  const beam: Brick[] = [
+    { id: 'post', x: 5, y: 5, z: 0, w: 2, d: 2, color: 'grey' },
+    { id: 'beam', x: 1, y: 5, z: 3, w: 10, d: 2, color: 'white', kind: 'plate' },
+  ];
+  const piece = { w: 2, d: 2, color: 'red' as const };
+  it('a touch on the table beside the beam slides a brick under it by the usual rule', () => {
+    expect(landing(beam, piece, { x: 10, y: 6 }).z).toBe(0);
+  });
+  it('but lands it on the beam when the table says so', () => {
+    expect(landingOnTop(beam, piece, { x: 10, y: 6 }).z).toBe(4);
+    expect(landingOnTop(beam, piece, { x: 10, y: 9 }).z).toBe(0);
+  });
+  it('the arrows climb onto the beam too', () => {
+    const all = [...beam, { id: 'b', x: 9, y: 7, z: 0, w: 2, d: 2, color: 'red' as const }];
+    expect(replaced(all, 'b', { dy: -1 }, PLATE, true).find((x) => x.id === 'b')!.z).toBe(4);
+    expect(replaced(all, 'b', { dy: -1 }).find((x) => x.id === 'b')!.z).toBe(0);
+  });
+});

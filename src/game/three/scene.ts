@@ -112,6 +112,21 @@ function plastic(hex: string, ghost: boolean, clear = false): THREE.Material {
   }
   return m;
 }
+const glows = new Map<THREE.Material, THREE.Material>();
+/** The same plastic, lit from inside: marks the piece in the hand. */
+function glowing(m: THREE.Material): THREE.Material {
+  let g = glows.get(m);
+  if (!g) {
+    g = m.clone();
+    const lit = g as THREE.MeshPhysicalMaterial;
+    if (lit.emissive) {
+      lit.emissive = new THREE.Color(0xffffff);
+      lit.emissiveIntensity = 0.38;
+    }
+    glows.set(m, g);
+  }
+  return g;
+}
 const haloMaterial = new THREE.MeshBasicMaterial({
   color: 0xffffff,
   side: THREE.BackSide,
@@ -225,7 +240,13 @@ function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked', lite = fals
     // The piece in the air shows what is underneath: the tubes that grip the studs below.
     for (let i = 1; i < w; i++) for (let j = 1; j < d; j++) add(tubeGeo, i - w / 2, 0.15, j - d / 2, plastic(c.dark, true));
   }
-  if (look === 'picked') {
+  if (look === 'picked' && kind !== 'brick' && kind !== 'plate' && kind !== 'tile') {
+    // A piece that is not a plain block (fence, window, arch, slope, round) glows instead: a block-shaped rim would stand around it like a white box.
+    group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.material = glowing(m.material as THREE.Material);
+    });
+  } else if (look === 'picked') {
     // A white rim around the brick in the hand, drawn as a slightly larger shell seen from inside.
     const halo = new THREE.Mesh(block(w, high, d, 0.22), haloMaterial);
     halo.userData.halo = true;

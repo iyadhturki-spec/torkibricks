@@ -133,6 +133,15 @@ export function landing(bricks: Brick[], piece: Piece, spot: { x: number; y: num
   return { ...foot, z: settleLayer(bricks, foot, height, ignoreId), color: piece.color, ...(piece.kind ? { kind: piece.kind } : {}), ...(piece.face !== undefined ? { face: piece.face } : {}) };
 }
 
+/**
+ * Like `landing`, but the piece never slides under anything: it always comes to rest on top of
+ * whatever is below its footprint. For tables where the space under a beam is not part of the game.
+ */
+export function landingOnTop(bricks: Brick[], piece: Piece, spot: { x: number; y: number; brickId?: string; side?: boolean }, ignoreId?: string, size = PLATE): Omit<Brick, 'id'> {
+  const put = landing(bricks, piece, spot, ignoreId, size);
+  return { ...put, z: settleLayer(bricks, put, landingLayer(bricks, put, ignoreId), ignoreId) };
+}
+
 /** The highest brick under a footprint: what a finger coming straight down on that area touches first. */
 export function topUnder(bricks: Brick[], foot: Foot): Brick | undefined {
   return bricks.filter((b) => overlaps(b, foot)).sort((a, b) => topOf(b) - topOf(a))[0];
@@ -151,13 +160,13 @@ export function isFree(bricks: Brick[], id: string): boolean {
 }
 
 /** Move a free brick by whole studs, or turn it. It slides at its own height, so it can go under a bridge. */
-export function replaced(bricks: Brick[], id: string, change: { dx?: number; dy?: number; turn?: boolean }, size = PLATE): Brick[] {
+export function replaced(bricks: Brick[], id: string, change: { dx?: number; dy?: number; turn?: boolean }, size = PLATE, onTop = false): Brick[] {
   const b = bricks.find((x) => x.id === id);
   if (!b || !isFree(bricks, id)) return bricks;
   const next = change.turn ? turned(b) : b;
   const at = clampToPlate(b.x + (change.dx ?? 0), b.y + (change.dy ?? 0), next.w, next.d, size);
   const foot = { ...at, w: next.w, d: next.d, kind: b.kind };
-  const moved: Brick = { ...b, ...next, ...at, z: settleLayer(bricks, foot, b.z, id) };
+  const moved: Brick = { ...b, ...next, ...at, z: settleLayer(bricks, foot, onTop ? landingLayer(bricks, foot, id) : b.z, id) };
   return bricks.map((x) => (x.id === id ? moved : x));
 }
 

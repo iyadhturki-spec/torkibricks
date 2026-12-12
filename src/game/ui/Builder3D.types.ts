@@ -29,6 +29,8 @@ export interface Builder3DProps {
     onSpot: (cell: { x: number; y: number }, option?: string) => void;
   }[];
   /** The child's shelf of own models: keep a copy of a build, and stamp a kept model where the table is touched. */
+  /** Pieces never slide under what is on the table: they always rest on top of it. */
+  onTop?: boolean;
   shelf?: { models: Omit<Brick, 'id'>[][]; room: number; onSave: (model: Omit<Brick, 'id'>[]) => void; onRemove: (index: number) => void };
   initial?: Brick[];
   onChange?: (bricks: Brick[]) => void;

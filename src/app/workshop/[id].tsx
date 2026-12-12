@@ -337,7 +337,7 @@ function Challenge({ scenario }: { scenario: Scenario }) {
           ) : null}
         </Chunky>
       )}
-      <Builder3D colors={scenario.colors} sizes={scenario.sizes} kinds={scenario.kinds} fixed={scenario.given} locked={showing} effect={effect} onChange={setBuilt} height={420} />
+      <Builder3D colors={scenario.colors} sizes={scenario.sizes} kinds={scenario.kinds} fixed={scenario.given} onTop={!!scenario.seesaw} locked={showing} effect={effect} onChange={setBuilt} height={420} />
     </Screen>
   );
 }
