@@ -3,20 +3,43 @@
  * instructions (spec: trademark and copyright rules). Models work with any 2-stud-wide
  * building bricks.
  *
- * Coordinates are in studs. x runs to the right, y runs toward the viewer, z is the layer.
- * `w` is the size along x, `d` the size along y. All pieces are full-height bricks.
+ * Coordinates are in studs. x runs to the right, y runs toward the viewer. `w` is the size along x,
+ * `d` the size along y. Heights are counted in plates: `z` is where the bottom of a piece sits, and a
+ * brick is three plates tall (BRICK). The models below are written in whole brick layers and converted.
  */
 import type { BrickColor } from '@/design/tokens';
+
+/** One brick is as tall as three plates. */
+export const BRICK = 3;
+
+export type PieceKind = 'brick' | 'plate' | 'tile' | 'slope' | 'round' | 'arch' | 'panel' | 'window' | 'door' | 'fence';
 
 export interface Brick {
   id: string;
   x: number;
   y: number;
+  /** Bottom of the piece, in plates above the table. */
   z: number;
   w: number;
   d: number;
   color: BrickColor;
+  /** Left out: an ordinary brick. */
+  kind?: PieceKind;
+  /** Slopes: the side the slope runs down to. 0 = towards +x, 1 = +y, 2 = -x, 3 = -y. */
+  face?: 0 | 1 | 2 | 3;
 }
+
+const HEIGHTS: Record<PieceKind, number> = { brick: 3, plate: 1, tile: 1, slope: 3, round: 3, arch: 3, panel: 6, window: 6, door: 9, fence: 3 };
+/** Pieces with a smooth top: nothing can be pressed onto them. */
+const SMOOTH: PieceKind[] = ['tile', 'slope', 'fence'];
+/** Whether a piece has studs on top for the next piece to grip. */
+export const hasStuds = (b: { kind?: PieceKind }) => !SMOOTH.includes(b.kind ?? 'brick');
+/** How tall a piece is, in plates. */
+export const heightOf = (b: { kind?: PieceKind }): number => HEIGHTS[b.kind ?? 'brick'];
+/** Where the top of a piece is, in plates above the table. */
+export const topOf = (b: { z: number; kind?: PieceKind }): number => b.z + heightOf(b);
+/** Turn bricks written in whole brick layers into plate heights. */
+export const fromLayers = <T extends { z: number }>(bricks: T[]): T[] => bricks.map((b) => ({ ...b, z: b.z * BRICK }));
 
 export interface Challenge {
   id: string;
@@ -30,7 +53,7 @@ export interface Challenge {
 type B = [x: number, y: number, z: number, w: number, d: number, color: BrickColor];
 
 function model(id: string, level: 1 | 2 | 3, rows: B[], stepSizes?: number[]): Challenge {
-  const bricks = rows.map(([x, y, z, w, d, color], i) => ({ id: `${id}-${i + 1}`, x, y, z, w, d, color }));
+  const bricks = rows.map(([x, y, z, w, d, color], i) => ({ id: `${id}-${i + 1}`, x, y, z: z * BRICK, w, d, color }));
   const sizes = stepSizes ?? bricks.map(() => 1);
   const steps: string[][] = [];
   let i = 0;
@@ -353,7 +376,7 @@ export function unsupportedBricks(challenge: Challenge): Brick[] {
     for (const b of adding) {
       if (b.z === 0) continue;
       const supported = placed.some(
-        (p) => p.z === b.z - 1 && p.x < b.x + b.w && b.x < p.x + p.w && p.y < b.y + b.d && b.y < p.y + p.d,
+        (p) => topOf(p) === b.z && p.x < b.x + b.w && b.x < p.x + p.w && p.y < b.y + b.d && b.y < p.y + p.d,
       );
       if (!supported) bad.push(b);
     }
@@ -370,7 +393,7 @@ export function overlappingBricks(challenge: Challenge): [Brick, Brick][] {
     for (let j = i + 1; j < bs.length; j++) {
       const a = bs[i];
       const b = bs[j];
-      if (a.z === b.z && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d) {
+      if (a.z < topOf(b) && b.z < topOf(a) && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d) {
         out.push([a, b]);
       }
     }

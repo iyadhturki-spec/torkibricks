@@ -6,7 +6,7 @@ const base = process.env.BASE || 'http://localhost:4173';
 const lang = process.env.APP_LANG || 'en';
 const only = (process.env.ONLY || '').split(',').filter(Boolean);
 const size = (process.env.SIZE || '900x1000').split('x').map(Number);
-const b = (id, x, y, z, w, d, color = 'red') => ({ id, x, y, z, w, d, color });
+const b = (id, x, y, z, w, d, color = 'red') => ({ id, x, y, z: z * 3, w, d, color });
 const SOLUTIONS = {
   duckling: [b('a', 5, 6, 0, 2, 2)],
   boulder: [b('a', 4, 5, 0, 2, 2)],

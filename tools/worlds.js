@@ -5,7 +5,7 @@ const out = process.env.OUT || path.join(__dirname, 'shots');
 const base = process.env.BASE || 'http://localhost:4173';
 const size = (process.env.SIZE || '1180x820').split('x').map(Number);
 const tag = process.env.TAG || '';
-const B = (id, x, y, z, w, d, color) => ({ id, x, y, z, w, d, color });
+const B = (id, x, y, z, w, d, color) => ({ id, x, y, z: z * 3, w, d, color });
 const WORLD = process.env.WORLD || 'pond';
 const builds = WORLD === 'pond'
   ? { pond: [B('a', 8, 0, 1, 1, 2, 'red')], ledge: [B('a', 3, 5, 1, 1, 2, 'red')], reeds: [B('a', 8, 0, 1, 1, 2, 'red'), B('b', 3, 5, 1, 1, 2, 'orange')] }

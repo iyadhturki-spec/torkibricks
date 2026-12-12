@@ -10,10 +10,10 @@ const base = process.env.BASE || 'http://localhost:4173';
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   const tap = async (id) => { await page.locator(`[data-testid="${id}"]:visible`).first().click(); await page.waitForTimeout(120); };
   const at = async (x, y, layer = 0) => {
-    const p = await page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x, y, l), [x, y, layer]);
+    const p = await page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x, y, l * 3), [x, y, layer]);
     await page.mouse.click(p.x, p.y); await page.waitForTimeout(350);
   };
-  const bricks = () => page.evaluate(() => JSON.parse(localStorage.getItem('torkibricks:free.v1') || '[]').map((b) => `${b.w}x${b.d}@${b.x},${b.y},z${b.z}`));
+  const bricks = () => page.evaluate(() => JSON.parse(localStorage.getItem('torkibricks:world.v2.meadow') || '[]').map((b) => `${b.w}x${b.d}@${b.x},${b.y},z${b.z}`));
   await page.goto(base);
   await page.waitForSelector('[data-testid="map-free"]', { timeout: 20000 });
   await tap('map-free'); await tap('world-meadow');
@@ -22,18 +22,20 @@ const base = process.env.BASE || 'http://localhost:4173';
   await tap('b3d-size-2x6'); await at(6.5, 3.5);
   console.log('legs + bridge', await bricks());
   // A small brick in front of the bridge, then the arrows push it under.
-  await tap('b3d-size-2x2'); await at(6.5, 5.5);
+  await tap('b3d-size-2x2'); await at(6, 6.4);
   await tap('b3d-move');
   const before = await bricks();
+  const yOf = (text) => Number(text.split('@')[1].split(',')[1]);
   for (const dir of ['0', '90', '180', '270']) {
     if (!(await page.locator(`[data-testid="b3d-nudge-${dir}"]:visible`).count())) continue;
     await tap(`b3d-nudge-${dir}`);
     const now = (await bricks()).at(-1);
-    if (now.includes(',4,z') ) { await tap(`b3d-nudge-${dir}`); break; }
+    if (yOf(now) < yOf(before.at(-1))) { for (let i = 0; i < 4 && yOf((await bricks()).at(-1)) > 2; i++) await tap(`b3d-nudge-${dir}`); break; }
     // wrong way: undo by the opposite button
     const back = { 0: '180', 180: '0', 90: '270', 270: '90' }[dir];
     await tap(`b3d-nudge-${back}`);
   }
+  if ((await bricks()).at(-1) !== '2x2@5,2,z0') errors.push('the brick did not slide under the bridge: ' + (await bricks()).at(-1));
   console.log('under bridge ', (await bricks()).at(-1), 'was', before.at(-1));
   // Two long bricks side by side: the second tap is on the plate right beside the first.
   await tap('b3d-add'); await tap('b3d-size-2x6'); await at(4.5, 8.5); await at(4.5, 10.2);

@@ -1,11 +1,12 @@
 /**
- * Rules of the 3D building table. Pure functions: where a brick lands, what may be moved,
- * and whether a build matches a goal. The 3D scene only draws what these decide.
+ * Rules of the 3D building table. Pure functions: where a piece lands, what holds it, what may
+ * be moved, and whether a build matches a goal. The 3D scene only draws what these decide.
  *
- * A brick is { x, y, z, w, d }: x and y are stud cells on the plate, z is the layer,
- * w and d are its size along x and y.
+ * A piece is { x, y, z, w, d, kind }: x and y are stud cells on the plate, w and d its size along
+ * x and y. Heights are counted in plates: z is the bottom of the piece, a plate or tile is 1 tall,
+ * a brick 3, a wall panel 6, a door 9 (see heightOf).
  */
-import type { Brick } from '@/domain/challenges';
+import { hasStuds, heightOf, topOf, type Brick, type PieceKind } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
 export const PLATE = 12;
@@ -14,38 +15,85 @@ export interface Piece {
   color: BrickColor;
   w: number;
   d: number;
+  kind?: PieceKind;
+  face?: 0 | 1 | 2 | 3;
 }
 
-const overlaps = (a: { x: number; y: number; w: number; d: number }, b: { x: number; y: number; w: number; d: number }) =>
-  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d;
+type Foot = { x: number; y: number; w: number; d: number };
+type Solid = Foot & { z: number; kind?: PieceKind };
 
-export const turned = (p: Piece): Piece => ({ ...p, w: p.d, d: p.w });
+const overlaps = (a: Foot, b: Foot) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d;
+
+/** A quarter turn: the footprint swaps, and a slope then runs down to the next side. */
+export const turned = (p: Piece): Piece => ({ ...p, w: p.d, d: p.w, ...(p.kind === 'slope' ? { face: (((p.face ?? 0) + 1) % 4) as 0 | 1 | 2 | 3 } : {}) });
 
 /** Keep a footprint on the plate. */
 export function clampToPlate(x: number, y: number, w: number, d: number): { x: number; y: number } {
   return { x: Math.max(0, Math.min(PLATE - w, x)), y: Math.max(0, Math.min(PLATE - d, y)) };
 }
 
-/** A brick dropped from above lands on the highest thing under any part of it, so it can overhang. */
-export function landingLayer(bricks: Brick[], foot: { x: number; y: number; w: number; d: number }, ignoreId?: string): number {
+/**
+ * The space a piece fills, cell by cell, as [from, to) in plates. Most pieces fill their whole box.
+ * An arch and a door frame stand on their two end studs and only their top plate spans the cells
+ * between, so something low can stand under an arch and a friend can walk through a door.
+ */
+export function fills(b: Solid): { x: number; y: number; from: number; to: number }[] {
+  const top = topOf(b);
+  const hollow = b.kind === 'arch' || b.kind === 'door';
+  const alongX = b.w >= b.d;
+  const out: { x: number; y: number; from: number; to: number }[] = [];
+  for (let i = 0; i < b.w; i++) {
+    for (let j = 0; j < b.d; j++) {
+      const n = alongX ? i : j;
+      const leg = n === 0 || n === (alongX ? b.w : b.d) - 1;
+      out.push({ x: b.x + i, y: b.y + j, from: hollow && !leg ? top - 1 : b.z, to: top });
+    }
+  }
+  return out;
+}
+
+
+/** True when a piece put at this place would share space with one that is already there. */
+export function collides(bricks: Brick[], piece: Solid, ignoreId?: string): boolean {
+  const mine = fills(piece);
+  const top = topOf(piece);
+  return bricks.some((b) => {
+    if (b.id === ignoreId || b.z >= top || topOf(b) <= piece.z || !overlaps(b, piece)) return false;
+    const theirs = fills(b);
+    return mine.some((m) => theirs.some((t) => t.x === m.x && t.y === m.y && m.from < t.to && t.from < m.to));
+  });
+}
+
+/** The top of the highest thing under any part of a footprint, in plates. */
+export function landingLayer(bricks: Brick[], foot: Foot, ignoreId?: string): number {
   let z = 0;
   for (const b of bricks) {
-    if (b.id !== ignoreId && overlaps(b, foot)) z = Math.max(z, b.z + 1);
+    if (b.id !== ignoreId && overlaps(b, foot)) z = Math.max(z, topOf(b));
   }
   return z;
 }
 
 /**
- * Where a brick comes to rest when it is put in at a given height: if that layer is taken
+ * Where a piece comes to rest when it is put in at a given height: if that space is taken
  * it goes up until there is room, then it sinks until something holds it. So a brick slid
  * in at ground level goes UNDER a bridge, and one put on top of the bridge stays on top.
  */
-export function settleLayer(bricks: Brick[], foot: { x: number; y: number; w: number; d: number }, from: number, ignoreId?: string): number {
-  const taken = (z: number) => bricks.some((b) => b.id !== ignoreId && b.z === z && overlaps(b, foot));
+export function settleLayer(bricks: Brick[], piece: Foot & { kind?: PieceKind }, from: number, ignoreId?: string): number {
+  const taken = (z: number) => collides(bricks, { ...piece, z }, ignoreId);
   let z = Math.max(0, from);
   while (taken(z)) z++;
   while (z > 0 && !taken(z - 1)) z--;
   return z;
+}
+
+/**
+ * Whether a piece grips where it rests: on the table, or with at least one of its own feet on a
+ * stud of the piece under it. A piece that would rest only on tiles or slopes does not hold.
+ */
+export function holds(bricks: Brick[], piece: Solid, ignoreId?: string): boolean {
+  if (piece.z === 0) return true;
+  const feet = fills(piece).filter((f) => f.from === piece.z);
+  return bricks.some((b) => b.id !== ignoreId && topOf(b) === piece.z && hasStuds(b) && feet.some((f) => f.x >= b.x && f.x < b.x + b.w && f.y >= b.y && f.y < b.y + b.d));
 }
 
 /**
@@ -58,8 +106,9 @@ export function landing(bricks: Brick[], piece: Piece, spot: { x: number; y: num
   const at = clampToPlate(Math.round(spot.x - piece.w / 2), Math.round(spot.y - piece.d / 2), piece.w, piece.d);
   const under = spot.brickId && spot.brickId !== ignoreId ? bricks.find((b) => b.id === spot.brickId) : undefined;
   // Touching the side of a brick means "beside it, at its level"; touching its top means "on it".
-  const height = under ? under.z + (spot.side ? 0 : 1) : 0;
-  const taken = (x: number, y: number) => bricks.some((b) => b.id !== ignoreId && b.z === height && overlaps(b, { x, y, w: piece.w, d: piece.d }));
+  const height = under ? (spot.side ? under.z : topOf(under)) : 0;
+  const shape = { w: piece.w, d: piece.d, kind: piece.kind };
+  const taken = (x: number, y: number) => collides(bricks, { ...shape, x, y, z: height }, ignoreId);
   let best = at;
   if (taken(at.x, at.y)) {
     // A neighbour is in the way at this height. Rather than climb onto it, shift a little so
@@ -77,13 +126,13 @@ export function landing(bricks: Brick[], piece: Piece, spot: { x: number; y: num
       }
     }
   }
-  const foot = { ...best, w: piece.w, d: piece.d };
-  return { ...foot, z: settleLayer(bricks, foot, height, ignoreId), color: piece.color };
+  const foot = { ...best, ...shape };
+  return { ...foot, z: settleLayer(bricks, foot, height, ignoreId), color: piece.color, ...(piece.kind ? { kind: piece.kind } : {}), ...(piece.face !== undefined ? { face: piece.face } : {}) };
 }
 
 /** The highest brick under a footprint: what a finger coming straight down on that area touches first. */
-export function topUnder(bricks: Brick[], foot: { x: number; y: number; w: number; d: number }): Brick | undefined {
-  return bricks.filter((b) => overlaps(b, foot)).sort((a, b) => b.z - a.z)[0];
+export function topUnder(bricks: Brick[], foot: Foot): Brick | undefined {
+  return bricks.filter((b) => overlaps(b, foot)).sort((a, b) => topOf(b) - topOf(a))[0];
 }
 
 /**
@@ -94,36 +143,37 @@ export function isFree(bricks: Brick[], id: string): boolean {
   const b = bricks.find((x) => x.id === id);
   if (!b) return false;
   return bricks
-    .filter((o) => o.id !== id && o.z === b.z + 1 && overlaps(o, b))
-    .every((o) => bricks.filter((u) => u.id !== id && u.z === b.z && overlaps(u, o)).length >= 2);
+    .filter((o) => o.id !== id && o.z === topOf(b) && overlaps(o, b))
+    .every((o) => bricks.filter((u) => u.id !== id && topOf(u) === o.z && overlaps(u, o)).length >= 2);
 }
 
 /** Move a free brick by whole studs, or turn it. It slides at its own height, so it can go under a bridge. */
 export function replaced(bricks: Brick[], id: string, change: { dx?: number; dy?: number; turn?: boolean }): Brick[] {
   const b = bricks.find((x) => x.id === id);
   if (!b || !isFree(bricks, id)) return bricks;
-  const w = change.turn ? b.d : b.w;
-  const d = change.turn ? b.w : b.d;
-  const at = clampToPlate(b.x + (change.dx ?? 0), b.y + (change.dy ?? 0), w, d);
-  const foot = { ...at, w, d };
-  const moved: Brick = { ...b, ...foot, z: settleLayer(bricks, foot, b.z, id) };
+  const next = change.turn ? turned(b) : b;
+  const at = clampToPlate(b.x + (change.dx ?? 0), b.y + (change.dy ?? 0), next.w, next.d);
+  const foot = { ...at, w: next.w, d: next.d, kind: b.kind };
+  const moved: Brick = { ...b, ...next, ...at, z: settleLayer(bricks, foot, b.z, id) };
   return bricks.map((x) => (x.id === id ? moved : x));
 }
 
-type Shape = Pick<Brick, 'x' | 'y' | 'z' | 'w' | 'd' | 'color'>;
+type Shape = Pick<Brick, 'x' | 'y' | 'z' | 'w' | 'd' | 'color' | 'kind' | 'face'>;
+
+const sort = (s: Shape) => `${s.kind ?? 'brick'}${s.kind === 'slope' ? (s.face ?? 0) : ''}`;
 
 function signature(shapes: Shape[]): string {
   const minX = Math.min(...shapes.map((s) => s.x));
   const minY = Math.min(...shapes.map((s) => s.y));
   return shapes
-    .map((s) => `${s.x - minX},${s.y - minY},${s.z},${s.w},${s.d},${s.color}`)
+    .map((s) => `${s.x - minX},${s.y - minY},${s.z},${s.w},${s.d},${s.color},${sort(s)}`)
     .sort()
     .join(';');
 }
 
 /** Quarter turn of a whole build around the vertical axis. */
 function quarterTurn(shapes: Shape[]): Shape[] {
-  return shapes.map((s) => ({ ...s, x: -s.y - s.d, y: s.x, w: s.d, d: s.w }));
+  return shapes.map((s) => ({ ...s, x: -s.y - s.d, y: s.x, w: s.d, d: s.w, ...(s.kind === 'slope' ? { face: (((s.face ?? 0) + 1) % 4) as 0 | 1 | 2 | 3 } : {}) }));
 }
 
 /** True when the build is the goal: same bricks in the same arrangement, anywhere on the plate, facing any way. */
@@ -141,7 +191,7 @@ export function matchesGoal(built: Shape[], goal: Shape[]): boolean {
 /** How many goal bricks are already right, for a gentle progress hint. Uses the best of the four facings. */
 export function matchedCount(built: Shape[], goal: Shape[]): number {
   if (built.length === 0) return 0;
-  const key = (s: Shape, ox: number, oy: number) => `${s.x - ox},${s.y - oy},${s.z},${s.w},${s.d},${s.color}`;
+  const key = (s: Shape, ox: number, oy: number) => `${s.x - ox},${s.y - oy},${s.z},${s.w},${s.d},${s.color},${sort(s)}`;
   const gx = Math.min(...goal.map((s) => s.x));
   const gy = Math.min(...goal.map((s) => s.y));
   const want = new Set(goal.map((s) => key(s, gx, gy)));
@@ -151,7 +201,7 @@ export function matchedCount(built: Shape[], goal: Shape[]): number {
     // Try every built brick as the anchor of every goal brick of the same kind.
     for (const anchor of shapes) {
       for (const g of goal) {
-        if (g.color !== anchor.color || g.w !== anchor.w || g.d !== anchor.d || g.z !== anchor.z) continue;
+        if (g.color !== anchor.color || g.w !== anchor.w || g.d !== anchor.d || g.z !== anchor.z || sort(g) !== sort(anchor)) continue;
         const ox = anchor.x - (g.x - gx);
         const oy = anchor.y - (g.y - gy);
         const hits = shapes.filter((s) => want.has(key(s, ox, oy))).length;
@@ -171,3 +221,5 @@ export function piecesOf(goal: Shape[]): { colors: BrickColor[]; sizes: [number,
     .map((s) => s.split('x').map(Number) as [number, number]);
   return { colors, sizes };
 }
+
+export { hasStuds, heightOf, topOf };

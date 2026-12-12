@@ -2,7 +2,7 @@
  * Isometric projection and draw order for brick models. Pure functions, so they can be
  * tested without rendering.
  */
-import type { Brick } from './challenges';
+import { BRICK, hasStuds, topOf, type Brick } from './challenges';
 
 export const UNIT = 20;
 /** A brick is 1.2 studs tall, as real bricks are (9.6 mm tall on an 8 mm stud grid). */
@@ -22,13 +22,14 @@ export interface Point {
  * straight across, the way building instructions show it, and the depth (y) comes toward the
  * viewer at a slant, so the front of a model reads clearly and the top studs still show.
  */
+/** `z` is in plates, like every height. */
 export function project(x: number, y: number, z: number): Point {
-  return { x: x * UNIT * ACROSS_X - y * UNIT * DEPTH_X, y: x * UNIT * ACROSS_Y + y * UNIT * DEPTH_Y - z * HEIGHT };
+  return { x: x * UNIT * ACROSS_X - y * UNIT * DEPTH_X, y: x * UNIT * ACROSS_Y + y * UNIT * DEPTH_Y - (z / BRICK) * HEIGHT };
 }
 
 /** True when `a` is fully behind or below `b` along some axis, so `a` must be drawn first. */
 function isBehind(a: Brick, b: Brick): boolean {
-  return a.x + a.w <= b.x || a.y + a.d <= b.y || a.z + 1 <= b.z;
+  return a.x + a.w <= b.x || a.y + a.d <= b.y || topOf(a) <= b.z;
 }
 
 /**
@@ -91,7 +92,7 @@ export function bounds(bricks: Brick[], pad = UNIT * 0.6): Bounds {
       [b.x, b.y + b.d],
       [b.x + b.w, b.y + b.d],
     ]) {
-      for (const z of [b.z, b.z + 1.25]) {
+      for (const z of [b.z, topOf(b) + 0.75]) {
         const p = project(x, y, z);
         minX = Math.min(minX, p.x);
         maxX = Math.max(maxX, p.x);
@@ -107,12 +108,13 @@ export function bounds(bricks: Brick[], pad = UNIT * 0.6): Bounds {
 /** Stud cells of a brick that are not covered by a brick on the layer above. */
 export function openStuds(brick: Brick, all: Brick[]): [number, number][] {
   const out: [number, number][] = [];
+  if (!hasStuds(brick)) return out;
   for (let i = 0; i < brick.w; i++) {
     for (let j = 0; j < brick.d; j++) {
       const cx = brick.x + i;
       const cy = brick.y + j;
       const covered = all.some(
-        (o) => o.z === brick.z + 1 && cx >= o.x && cx < o.x + o.w && cy >= o.y && cy < o.y + o.d,
+        (o) => o.z === topOf(brick) && cx >= o.x && cx < o.x + o.w && cy >= o.y && cy < o.y + o.d,
       );
       if (!covered) out.push([cx, cy]);
     }

@@ -305,6 +305,7 @@ export const en = {
     clear: 'Start again',
     empty: 'Tap a colour to begin',
     colors: {
+      pink: 'pink', lime: 'lime', teal: 'teal', sand: 'sand', sky: 'sky blue', mint: 'mint', lavender: 'lavender', peach: 'peach', grey: 'grey', clear: 'clear', clearBlue: 'clear blue', clearRed: 'clear red', clearYellow: 'clear yellow', clearGreen: 'clear green', clearOrange: 'clear orange',
       red: 'red',
       blue: 'blue',
       yellow: 'yellow',
@@ -435,7 +436,7 @@ export const en = {
       between: 'Find the {{a}} brick between two {{b}} bricks.',
       bottomTop: 'Find the tower with {{a}} at the bottom and {{b}} at the top.',
     },
-    colors: { red: 'red', blue: 'blue', yellow: 'yellow', green: 'green', orange: 'orange', purple: 'purple', white: 'white', black: 'black', brown: 'brown' },
+    colors: { red: 'red', blue: 'blue', yellow: 'yellow', green: 'green', orange: 'orange', purple: 'purple', white: 'white', black: 'black', brown: 'brown', pink: 'pink', lime: 'lime', teal: 'teal', sand: 'sand', sky: 'sky blue', mint: 'mint', lavender: 'lavender', peach: 'peach', grey: 'grey', clear: 'clear', clearBlue: 'clear blue', clearRed: 'clear red', clearYellow: 'clear yellow', clearGreen: 'clear green', clearOrange: 'clear orange' },
     win: {
       title: 'You did it!',
       piece: 'New piece for {{thing}}',
@@ -467,6 +468,8 @@ export const en = {
       moveHint2: 'Tap where it should go, or use the arrows.',
       stuck: 'Take the bricks on top off first.',
       limit: 'No more bricks here. Move one you already have.',
+      smooth: 'This top is smooth, with no studs to hold on to. Pick a spot with studs.',
+      kinds: { brick: 'Bricks', plate: 'Plates', tile: 'Tiles', slope: 'Slopes', round: 'Round', arch: 'Arches', panel: 'Walls', window: 'Windows', door: 'Doors', fence: 'Fences' },
       busy: 'Not on top of a friend! Pick another spot.',
       noWebgl: 'This device cannot show the 3D table.',
       noView: 'The 3D table is coming to phones with the first store build.',
@@ -514,6 +517,18 @@ export const en = {
       hint2: 'Check the small picture for the colour, then find the shape.',
       hint3: 'Count the studs in the small picture to find the place.',
     },
+    holds: {
+      title: 'How bricks hold',
+      card: 'See why some pieces grip and others slide.',
+      body: 'A brick has studs on top and tubes underneath. Press it down and the studs squeeze in between the tubes. That squeeze is what holds it.',
+      pick: 'Pick the piece underneath. Then press the yellow brick down.',
+      press: 'Press down',
+      lift: 'Lift up',
+      grip: 'Click! The studs hold it tight.',
+      slip: 'This top is smooth. No studs, so nothing holds the brick. It slides.',
+      platesTitle: 'Plates and bricks',
+      plates: 'A plate is a thin brick. Three plates are as tall as one brick. A tile is a plate with a smooth top, good for floors and roads.',
+    },
     world: {
       title: 'My worlds',
       card: 'Your own lands, and quests for big builds.',
@@ -540,6 +555,8 @@ export const en = {
         bridge: { name: 'The high bridge', goal: 'Boats need the canal, so no brick may stand in it. Build a bridge high over the water to the gold star.' },
         mirror: { name: 'The butterfly', goal: 'Build two halves that match, left and right, in shape and colour. Use 24 studs or more.' },
         castle: { name: 'The castle', goal: 'Build a castle: 30 bricks, 5 bricks high, 4 colours.' },
+        road: { name: 'The smooth road', goal: 'Pave a straight road 8 studs long with tiles, so the cars roll smoothly.' },
+        house: { name: 'The little house', goal: 'Build a house with a door, a window, and a roof of 4 slopes, 2 bricks up or higher.' },
       },
     },
     mission: {

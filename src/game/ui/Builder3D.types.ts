@@ -1,10 +1,12 @@
-import type { Brick } from '@/domain/challenges';
+import type { Brick, PieceKind } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
 export interface Builder3DProps {
   colors: BrickColor[];
   /** [short side, long side] */
   sizes: [number, number][];
+  /** The kinds of piece on offer. Left out: bricks only, in the `sizes` given. Other kinds come in their catalogue sizes. */
+  kinds?: PieceKind[];
   initial?: Brick[];
   onChange?: (bricks: Brick[]) => void;
   /** Lock the table, e.g. while a goal is being shown. */

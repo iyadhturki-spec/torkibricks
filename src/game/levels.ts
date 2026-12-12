@@ -2,7 +2,7 @@
  * Islands and their levels. This file is the whole content of the game: a new island or a
  * new level is a new entry here, with no screen code to write.
  */
-import { CHALLENGES, type Brick } from '@/domain/challenges';
+import { BRICK, CHALLENGES, type Brick } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
 import { CHOICE_KINDS } from './engine';
@@ -10,7 +10,7 @@ import type { GameKind, IslandDef, LevelDef, Tier } from './types';
 
 type Row = [x: number, y: number, z: number, w: number, d: number, color: BrickColor];
 const build = (id: string, rows: Row[]): Brick[] =>
-  rows.map(([x, y, z, w, d, color], i) => ({ id: `${id}-big-${i + 1}`, x, y, z, w, d, color }));
+  rows.map(([x, y, z, w, d, color], i) => ({ id: `${id}-big-${i + 1}`, x, y, z: z * BRICK, w, d, color }));
 
 type Step = [kind: GameKind, tier: Tier, model?: string];
 const path = (island: string, steps: Step[]): LevelDef[] =>

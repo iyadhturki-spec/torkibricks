@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router';
 import { View } from 'react-native';
 
 import { Brickling, Chunky, color, Header, Icon, Screen, space, Torki, Txt } from '@/design';
+import { avatarBrick } from '@/design/tokens';
 import { useGame } from '@/game/progress';
 import { LANDS, QUESTS, worldFriends } from '@/game/quests';
 import { Stars } from '@/game/ui/Stars';
@@ -37,6 +38,14 @@ export default function Worlds() {
         ))}
       </View>
 
+      <Chunky tone="warn" depth="lg" round="xl" onPress={() => router.push('/holds' as Href)} testID="world-holds" faceStyle={{ padding: space.md, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 72 }}>
+        <View style={{ flex: 1 }}>
+          <Txt variant="bodyBold">{t('game.holds.title')}</Txt>
+          <Txt variant="small">{t('game.holds.card')}</Txt>
+        </View>
+        <Icon name="next" size={28} tint={color.ink} />
+      </Chunky>
+
       <Txt variant="display" accessibilityRole="header">
         {t('game.world.questsTitle')}
       </Txt>
@@ -47,7 +56,7 @@ export default function Worlds() {
           return (
             <Chunky key={quest.id} tone="card" depth="lg" round="xl" onPress={() => router.push(`/quest/${quest.id}` as Href)} testID={`quest-${quest.id}`} style={{ flexGrow: 1, flexBasis: 240 }} faceStyle={{ padding: space.md, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 96 }}>
               <View style={{ opacity: won ? 1 : 0.3 }}>
-                <Brickling tint={quest.friend.tint === 'black' || quest.friend.tint === 'brown' || quest.friend.tint === 'white' ? 'purple' : (quest.friend.tint as 'yellow')} size={48} />
+                <Brickling tint={quest.friend.tint in avatarBrick ? (quest.friend.tint as keyof typeof avatarBrick) : 'purple'} size={48} />
               </View>
               <View style={{ flex: 1 }}>
                 <Txt variant="bodyBold">

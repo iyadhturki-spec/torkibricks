@@ -69,9 +69,26 @@ export const brick = {
   white: { top: '#FFFFFF', side: '#E2DEEC', dark: '#C9C4D8', stud: '#F3F1F8' },
   black: { top: '#4A4563', side: '#35304C', dark: '#252138', stud: '#5D5878' },
   brown: { top: '#B98056', side: '#9C673F', dark: '#7E502E', stud: '#C99670' },
+  pink: { top: '#F48FB8', side: '#D67DA1', dark: '#B46988', stud: '#F6ABC9' },
+  lime: { top: '#A6D94A', side: '#92BE41', dark: '#7AA036', stud: '#BCE277' },
+  teal: { top: '#35B5B0', side: '#2E9F9A', dark: '#278582', stud: '#67C7C3' },
+  sand: { top: '#E6CF9C', side: '#CAB689', dark: '#AA9973', stud: '#ECDBB4' },
+  sky: { top: '#A8D8F4', side: '#93BED6', dark: '#7C9FB4', stud: '#BDE1F6' },
+  mint: { top: '#B4E6CC', side: '#9ECAB3', dark: '#85AA96', stud: '#C6ECD8' },
+  lavender: { top: '#CBBDF2', side: '#B2A6D4', dark: '#968BB3', stud: '#D8CDF5' },
+  peach: { top: '#F9C3A0', side: '#DBAB8C', dark: '#B89076', stud: '#FAD2B7' },
+  grey: { top: '#A7A9B8', side: '#9294A1', dark: '#7B7D88', stud: '#BDBEC9' },
+  clear: { top: '#EAF6FB', side: '#CDD8DC', dark: '#ADB6B9', stud: '#EFF8FC' },
+  clearBlue: { top: '#6EC1F2', side: '#60A9D4', dark: '#518EB3', stud: '#92D0F5' },
+  clearRed: { top: '#F26D6D', side: '#D45F5F', dark: '#B35050', stud: '#F59191' },
+  clearYellow: { top: '#F7DC55', side: '#D9C14A', dark: '#B6A23E', stud: '#F9E47F' },
+  clearGreen: { top: '#6FD68F', side: '#61BC7D', dark: '#529E69', stud: '#93E0AB' },
+  clearOrange: { top: '#F7A650', side: '#D99246', dark: '#B67A3B', stud: '#F9BC7B' },
 } as const;
 
 export type BrickColor = keyof typeof brick;
+/** See-through colours, for windows, water and lights. */
+export const isClear = (c: BrickColor) => c.startsWith('clear');
 
 export const avatarBrick: Record<AvatarColor, BrickColor> = {
   blue: 'blue',

@@ -2,7 +2,7 @@ import { isFree, landing, topUnder, matchedCount, matchesGoal, piecesOf, PLATE, 
 import { LEVELS, modelBricks, WEEKLY } from '@/game/levels';
 import type { Brick } from '@/domain/challenges';
 
-const b = (id: string, x: number, y: number, z: number, w: number, d: number, color: Brick['color'] = 'red'): Brick => ({ id, x, y, z, w, d, color });
+const b = (id: string, x: number, y: number, z: number, w: number, d: number, color: Brick['color'] = 'red'): Brick => ({ id, x, y, z: z * 3, w, d, color });
 
 describe('3D table rules', () => {
   it('snaps a piece to the studs under the finger and keeps it on the plate', () => {
@@ -12,9 +12,9 @@ describe('3D table rules', () => {
 
   it('stacks on whatever is underneath, even when only an edge touches', () => {
     const base = [b('a', 4, 4, 0, 2, 2)];
-    expect(landing(base, { color: 'blue', w: 2, d: 2 }, { x: 5, y: 5 }).z).toBe(1);
+    expect(landing(base, { color: 'blue', w: 2, d: 2 }, { x: 5, y: 5 }).z).toBe(3);
     // Overhang: the finger is on the brick, and the long piece sticks out past its edge.
-    expect(landing(base, { color: 'blue', w: 4, d: 2 }, { x: 5.9, y: 5, brickId: 'a' })).toMatchObject({ x: 4, z: 1 });
+    expect(landing(base, { color: 'blue', w: 4, d: 2 }, { x: 5.9, y: 5, brickId: 'a' })).toMatchObject({ x: 4, z: 3 });
     // The finger is on the plate beside the brick: the piece goes beside it, not onto it.
     expect(landing(base, { color: 'blue', w: 4, d: 2 }, { x: 7.4, y: 5 })).toMatchObject({ x: 6, z: 0 });
     // Beside it: back on the plate.
@@ -33,7 +33,7 @@ describe('3D table rules', () => {
     const slid = replaced(tower, 'c', { dx: 2 });
     expect(slid.find((x) => x.id === 'c')).toMatchObject({ x: 2, z: 0 });
     const turned = replaced(tower, 'c', { turn: true });
-    expect(turned.find((x) => x.id === 'c')).toMatchObject({ w: 4, d: 2, z: 1 });
+    expect(turned.find((x) => x.id === 'c')).toMatchObject({ w: 4, d: 2, z: 3 });
   });
 });
 
@@ -83,7 +83,7 @@ describe('Under a bridge', () => {
   });
 
   it('a brick tapped onto the bridge itself lands on top of it', () => {
-    expect(landing(legs, { color: 'red', w: 2, d: 2 }, { x: 5, y: 3, brickId: 'top' })).toMatchObject({ x: 4, y: 2, z: 2 });
+    expect(landing(legs, { color: 'red', w: 2, d: 2 }, { x: 5, y: 3, brickId: 'top' })).toMatchObject({ x: 4, y: 2, z: 6 });
   });
 
   it('a brick under the bridge can still be picked up: the bridge rests on its legs, not on it', () => {
@@ -104,7 +104,7 @@ describe('Under a bridge', () => {
   it('a brick slid against a leg climbs onto it only when there is room, and drops when pushed off an edge', () => {
     const world = [b('low', 2, 2, 0, 2, 2), b('me', 4, 2, 0, 2, 2)];
     const up = replaced(world, 'me', { dx: -1 });
-    expect(up.find((x) => x.id === 'me')).toMatchObject({ x: 3, z: 1 });
+    expect(up.find((x) => x.id === 'me')).toMatchObject({ x: 3, z: 3 });
     const off = replaced(up, 'me', { dx: 1 });
     expect(off.find((x) => x.id === 'me')).toMatchObject({ x: 4, z: 0 });
   });
@@ -117,6 +117,6 @@ describe('Under a bridge', () => {
     // Touching the long side of the first brick does the same.
     expect(landing([first], { color: 'yellow', w: 6, d: 2 }, { x: 5, y: 6.5, brickId: 'y1', side: true })).toMatchObject({ x: 2, y: 6, z: 0 });
     // Pointing at the top of the first brick still stacks.
-    expect(landing([first], { color: 'yellow', w: 6, d: 2 }, { x: 5, y: 5, brickId: 'y1' })).toMatchObject({ z: 1 });
+    expect(landing([first], { color: 'yellow', w: 6, d: 2 }, { x: 5, y: 5, brickId: 'y1' })).toMatchObject({ z: 3 });
   });
 });

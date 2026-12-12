@@ -5,7 +5,7 @@ const out = process.env.OUT || path.join(__dirname, 'shots');
 const base = process.env.BASE || 'http://localhost:4173';
 const size = (process.env.SIZE || '1180x820').split('x').map(Number);
 const tag = process.env.TAG || '';
-const B = (id, x, y, z, w, d, color) => ({ id, x, y, z, w, d, color });
+const B = (id, x, y, z, w, d, color) => ({ id, x, y, z: z * 3, w, d, color });
 const builds = {
   boulder: [B('a', 9, 1, 1, 2, 4, 'red')],
   vine: [B('a', 5, 6, 0, 2, 2, 'yellow')],

@@ -2,9 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { storage } from '@/data/storage';
-import type { Brick } from '@/domain/challenges';
+import { fromLayers, type Brick } from '@/domain/challenges';
 import { Button, color, Header, Screen, Txt } from '@/design';
 import { useGame } from '@/game/progress';
+import { KINDS } from '@/game/catalogue';
 import { ALL_COLORS, ALL_SIZES, friendStarts, getLand, wander, worldFriends, type WorldLand } from '@/game/quests';
 import { floorOf, heightAt, type Node } from '@/game/story';
 import { Builder3D } from '@/game/ui/Builder3D';
@@ -23,8 +24,16 @@ export default function WorldRoute() {
   return <World key={found.id} land={found} />;
 }
 
-/** The meadow is the table children already had before worlds existed, so it keeps its old place in storage. */
-const keyOf = (land: WorldLand) => (land.id === 'meadow' ? 'free.v1' : `world.v1.${land.id}`);
+/** Builds are kept in plate heights. */
+const keyOf = (land: WorldLand) => `world.v2.${land.id}`;
+/** Where a build was kept before plates existed, in whole brick layers. */
+const oldKeyOf = (land: WorldLand) => (land.id === 'meadow' ? 'free.v1' : `world.v1.${land.id}`);
+const read = async (land: WorldLand): Promise<Brick[]> => {
+  const now = await storage.get(keyOf(land));
+  if (now) return JSON.parse(now) as Brick[];
+  const old = await storage.get(oldKeyOf(land));
+  return old ? fromLayers(JSON.parse(old) as Brick[]) : [];
+};
 
 /** One of the child's own lands: every colour, every size, no goal, and the friends who have moved in walk about on whatever is built. */
 function World({ land }: { land: WorldLand }) {
@@ -37,9 +46,7 @@ function World({ land }: { land: WorldLand }) {
   const built = useRef<Brick[]>([]);
 
   useEffect(() => {
-    storage
-      .get(keyOf(land))
-      .then((raw) => (raw ? (JSON.parse(raw) as Brick[]) : []))
+    read(land)
       .catch(() => [] as Brick[])
       .then((bricks) => {
         built.current = bricks;
@@ -82,6 +89,7 @@ function World({ land }: { land: WorldLand }) {
           scenery={land.scenery}
           colors={ALL_COLORS}
           sizes={ALL_SIZES}
+          kinds={KINDS}
           initial={saved}
           fixed={land.land}
           water={land.water}
@@ -100,7 +108,7 @@ function World({ land }: { land: WorldLand }) {
         tone="quiet"
         center
         onPress={() => {
-          void storage.remove(keyOf(land));
+          void storage.set(keyOf(land), '[]');
           built.current = [];
           setSaved([]);
           setRound(round + 1);

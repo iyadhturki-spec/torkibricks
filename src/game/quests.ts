@@ -3,14 +3,14 @@
  * a bridge boats can pass under, a pen the kitten cannot leave) and `measure` looks at the bricks
  * and says how far the build has come. There is no single right answer: any build that has the form wins.
  */
-import type { Brick } from '@/domain/challenges';
+import { BRICK, topOf, type Brick } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
-import { PLATE } from './build3d';
+import { fills, PLATE } from './build3d';
 import { key, reach, type Look } from './missions';
-import { floorOf, heightAt, type Node, type Spot, type StoryWorld } from './story';
+import { floorOf, heightAt, hops, type Node, type Spot, type StoryWorld } from './story';
 
-export const ALL_COLORS: BrickColor[] = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'white', 'black', 'brown'];
+export const ALL_COLORS: BrickColor[] = ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'blue', 'purple', 'pink', 'white', 'black', 'brown', 'sand', 'peach', 'mint', 'sky', 'lavender', 'grey', 'clear', 'clearBlue', 'clearRed', 'clearYellow', 'clearGreen', 'clearOrange'];
 export const ALL_SIZES: [number, number][] = [
   [1, 1],
   [1, 2],
@@ -22,7 +22,7 @@ export const ALL_SIZES: [number, number][] = [
   [2, 6],
 ];
 
-const block = (id: string, x: number, y: number, z: number, w: number, d: number, color: BrickColor): Brick => ({ id: `land:${id}`, x, y, z, w, d, color });
+const block = (id: string, x: number, y: number, z: number, w: number, d: number, color: BrickColor): Brick => ({ id: `land:${id}`, x, y, z: z * BRICK, w, d, color });
 const area = (x0: number, x1: number, y0: number, y1: number): Spot[] => {
   const out: Spot[] = [];
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push({ x, y });
@@ -51,25 +51,26 @@ export interface Quest {
   measure: (built: Brick[]) => Progress;
 }
 
-/** Every cell a brick fills, as "x,y,z" with its colour. */
+/** Every bit of space a piece fills, as "x,y,z" (z in plates) with its colour. */
 function filled(bricks: Brick[]): Map<string, BrickColor> {
   const out = new Map<string, BrickColor>();
-  for (const b of bricks) for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.d; y++) out.set(`${x},${y},${b.z}`, b.color);
+  for (const b of bricks) for (const f of fills(b)) for (let z = f.from; z < f.to; z++) out.set(`${f.x},${f.y},${z}`, b.color);
   return out;
 }
 const upTo = (now: number, goal: number): Progress => ({ now: Math.min(now, goal), goal, done: now >= goal });
 const yesNo = (done: boolean): Progress => ({ now: done ? 1 : 0, goal: 1, done });
 
-/** How many layers are filled without a gap, from the ground up, in one cell. */
+/** What is filled without a gap, from the ground up, in one cell: one entry per plate of height. */
 function column(cells: Map<string, BrickColor>, x: number, y: number): BrickColor[] {
   const out: BrickColor[] = [];
   for (let z = 0; cells.has(`${x},${y},${z}`); z++) out.push(cells.get(`${x},${y},${z}`)!);
   return out;
 }
 
-export const towerHeight = (built: Brick[]) => built.reduce((h, b) => Math.max(h, b.z + 1), 0);
+/** How high the build reaches, in whole bricks. */
+export const towerHeight = (built: Brick[]) => Math.floor(built.reduce((h, b) => Math.max(h, topOf(b)), 0) / BRICK);
 
-/** The most colours in one column: a rainbow tower has a new colour on every layer. */
+/** The most colours in one column: a rainbow tower has a new colour on every piece. */
 export function rainbow(built: Brick[]): number {
   const cells = filled(built);
   let best = 0;
@@ -80,7 +81,7 @@ export function rainbow(built: Brick[]): number {
 /** The longest straight run of cells that are all at least `high` layers tall. */
 export function wallLength(built: Brick[], high: number): number {
   const cells = filled(built);
-  const tall = (x: number, y: number) => column(cells, x, y).length >= high;
+  const tall = (x: number, y: number) => column(cells, x, y).length >= high * BRICK;
   let best = 0;
   for (let a = 0; a < PLATE; a++) {
     let alongX = 0;
@@ -97,7 +98,8 @@ export function wallLength(built: Brick[], high: number): number {
 /** Layers of a pyramid: each one rests fully on the one below and is smaller than it. The ground layer needs at least 16 studs. */
 export function pyramidLayers(built: Brick[]): number {
   const cells = [...filled(built).keys()].map((k) => k.split(',').map(Number));
-  const layer = (z: number) => cells.filter((c) => c[2] === z);
+  // A layer is one brick of height: what is filled at the bottom plate of that brick.
+  const layer = (n: number) => cells.filter((c) => c[2] === n * BRICK);
   let below = layer(0);
   if (below.length < 16) return 0;
   let n = 1;
@@ -118,7 +120,32 @@ export function mirrored(built: Brick[]): { matched: number; total: number } {
     const [x, y, z] = k.split(',').map(Number);
     if (cells.get(`${PLATE - 1 - x},${y},${z}`) === colour) matched++;
   }
-  return { matched, total: cells.size };
+  // Counted in whole bricks, so a plate is a third: equal only when every piece has its twin.
+  return { matched: Math.floor(matched / BRICK), total: Math.ceil(cells.size / BRICK) };
+}
+
+/** The longest straight run of studs covered by tiles, seen from above. */
+export function tileRoad(built: Brick[]): number {
+  const paved = new Set<string>();
+  for (const b of built) if (b.kind === 'tile') for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.d; y++) paved.add(`${x},${y}`);
+  let best = 0;
+  for (const k of paved) {
+    const [x, y] = k.split(',').map(Number);
+    for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      if (paved.has(`${x - dx},${y - dy}`)) continue;
+      let n = 0;
+      while (paved.has(`${x + dx * n},${y + dy * n}`)) n++;
+      best = Math.max(best, n);
+    }
+  }
+  return best;
+}
+
+/** The parts of a house that are there: a door, a window, and four slopes up on the roof. */
+export function houseParts(built: Brick[]): number {
+  const has = (kind: Brick['kind']) => (built.some((b) => b.kind === kind) ? 1 : 0);
+  const roof = built.filter((b) => b.kind === 'slope' && b.z >= 2 * BRICK).length;
+  return has('door') + has('window') + Math.min(roof, 4);
 }
 
 const stand = (land: Brick[], s: Spot): Node => ({ ...s, layer: heightAt(land, s.x, s.y) });
@@ -149,7 +176,7 @@ export const QUESTS: Quest[] = [
       const scene = { land: TOWER_LAND, water: [] };
       const came = reach(floorOf(scene, b, []), stand(TOWER_LAND, { x: 9, y: 6 }));
       const top = Math.max(...[...came.values()].map((c) => c.node.layer));
-      return { ...upTo(top, 5), done: came.has(key(stand(TOWER_LAND, { x: 1, y: 6 }))) };
+      return { ...upTo(Math.floor(top / BRICK), 5), done: came.has(key(stand(TOWER_LAND, { x: 1, y: 6 }))) };
     },
   },
   {
@@ -160,7 +187,7 @@ export const QUESTS: Quest[] = [
     guest: { look: TORKI, at: MID },
     friend: { tint: 'black', hat: 'gorilla' },
     measure: (b) => {
-      const covered = b.some((k) => k.z >= 2 && MID.x >= k.x && MID.x < k.x + k.w && MID.y >= k.y && MID.y < k.y + k.d);
+      const covered = b.some((k) => k.z >= 2 * BRICK && MID.x >= k.x && MID.x < k.x + k.w && MID.y >= k.y && MID.y < k.y + k.d);
       const out = [...reach(floorOf(PLAIN, b, []), { ...MID, layer: 0 }).values()].some((c) => atEdge(c.node));
       return yesNo(covered && out);
     },
@@ -212,6 +239,9 @@ export const QUESTS: Quest[] = [
       return { now: Math.min(b.length, 30), goal: 30, done: b.length >= 30 && ok };
     },
   },
+  // The first quests for the new pieces.
+  { id: 'road', scenery: 'rescue', ...PLAIN, friend: { tint: 'grey', hat: 'rabbit' }, measure: (b) => upTo(tileRoad(b), 8) },
+  { id: 'house', scenery: 'journey', ...PLAIN, friend: { tint: 'pink', hat: 'cat' }, measure: (b) => upTo(houseParts(b), 6) },
 ];
 
 export const getQuest = (id: string) => QUESTS.find((q) => q.id === id);
@@ -258,7 +288,7 @@ export function wander(land: WorldLand, built: Brick[], at: Node, taken: Spot[],
     [0, 1],
     [0, -1],
   ]) {
-    for (const dl of [0, 1, -1]) {
+    for (const dl of hops()) {
       const next = { x: at.x + dx, y: at.y + dy, layer: at.layer + dl };
       if (next.layer >= 0 && floor(next.x, next.y, next.layer)) options.push(next);
     }

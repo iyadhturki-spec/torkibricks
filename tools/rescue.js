@@ -5,7 +5,7 @@ const out = process.env.OUT || path.join(__dirname, 'shots');
 const base = process.env.BASE || 'http://localhost:4173';
 const size = (process.env.SIZE || '1180x820').split('x').map(Number);
 const tag = process.env.TAG || '';
-const B = (id, x, y, z, w, d, color) => ({ id, x, y, z, w, d, color });
+const B = (id, x, y, z, w, d, color) => ({ id, x, y, z: z * 3, w, d, color });
 const builds = {
   fire: [B('a', 3, 9, 1, 2, 2, 'yellow')],
   truck: [B('a', 6, 5, 1, 4, 2, 'red'), B('b', 6, 5, 2, 2, 2, 'white'), B('c', 8, 5, 2, 2, 2, 'red'), B('d', 6, 5, 3, 1, 2, 'blue')],

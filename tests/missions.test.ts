@@ -2,7 +2,7 @@ import { PLATE } from '@/game/build3d';
 import { begin, missionStars, MISSIONS, playOut, step } from '@/game/missions';
 import { heightAt } from '@/game/story';
 
-const b = (id: string, x: number, y: number, z: number, w: number, d: number) => ({ id, x, y, z, w, d, color: 'red' as const });
+const b = (id: string, x: number, y: number, z: number, w: number, d: number) => ({ id, x, y, z: z * 3, w, d, color: 'red' as const });
 /** One way to win each mission without a bump. */
 const SOLUTIONS: Record<string, ReturnType<typeof b>[]> = {
   duckling: [b('a', 5, 6, 0, 2, 2)],

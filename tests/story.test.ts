@@ -18,7 +18,7 @@ describe('Story scenes', () => {
   it('the river: one long brick spans the water from bank to bank', () => {
     const scene = getScene('river')!;
     const built = put(scene, [], 4, 2, 4, 5);
-    expect(built[0]).toMatchObject({ x: 4, z: 1 }); // resting on both banks, over the water
+    expect(built[0]).toMatchObject({ x: 4, z: 3 }); // resting on both banks, over the water
     const path = findPath(scene, built)!;
     expect(path).not.toBeNull();
     expect(path[0]).toMatchObject(scene.torki);
@@ -36,7 +36,7 @@ describe('Story scenes', () => {
     let built = put(scene, [], 2, 2, 5, 5);
     expect(findPath(scene, built)).toBeNull(); // one step is not enough for a three-layer cliff
     built = put(scene, built, 1, 2, 5, 5);
-    expect(heightAt([...scene.land, ...built], 5, 5)).toBe(2);
+    expect(heightAt([...scene.land, ...built], 5, 5)).toBe(6);
     expect(findPath(scene, built)).not.toBeNull();
   });
 
@@ -53,9 +53,9 @@ describe('Story scenes', () => {
     // Steps built in the air from the cliff top, reaching out over Torki's head.
     let built = put(scene, [], 4, 2, 3, 5); // on the cliff edge, overhanging
     built = put(scene, built, 4, 2, 6, 5); // on top of that, out over Torki at (9, 6)
-    expect(built[0].z).toBe(3);
-    expect(built[1].z).toBe(4);
-    expect(heightAt([...scene.land, ...built], scene.torki.x, scene.torki.y)).toBe(5);
+    expect(built[0].z).toBe(9);
+    expect(built[1].z).toBe(12);
+    expect(heightAt([...scene.land, ...built], scene.torki.x, scene.torki.y)).toBe(15);
     expect(findPath(scene, built)).toBeNull();
   });
 
@@ -64,7 +64,7 @@ describe('Story scenes', () => {
     // A stepping stone, and a brick lying across the bank high above the path: still fine.
     let built = put(scene, [], 2, 2, 5, 5);
     expect(findPath(scene, built)).not.toBeNull();
-    built = [...built, { id: 'roof', x: 1, y: 6, z: 3, w: 3, d: 1, color: 'red' as const }];
+    built = [...built, { id: 'roof', x: 1, y: 6, z: 9, w: 3, d: 1, color: 'red' as const }];
     expect(findPath(scene, built)).not.toBeNull();
   });
 
@@ -74,7 +74,7 @@ describe('Story scenes', () => {
     const path = findPath(scene, built)!;
     for (let i = 1; i < path.length; i++) {
       expect(Math.abs(path[i].x - path[i - 1].x) + Math.abs(path[i].y - path[i - 1].y)).toBe(1);
-      expect(Math.abs(path[i].layer - path[i - 1].layer)).toBeLessThanOrEqual(1);
+      expect(Math.abs(path[i].layer - path[i - 1].layer)).toBeLessThanOrEqual(3);
     }
   });
 
@@ -89,10 +89,10 @@ describe('Story scenes', () => {
       const scene = getScene('fire')!;
       expect(helperPath(scene, [])).toBeNull();
       const built = put(scene, [], 2, 2, 3, 9);
-      expect(built[0].z).toBe(1);
+      expect(built[0].z).toBe(3);
       const path = helperPath(scene, built)!;
-      expect(path[0]).toMatchObject({ ...scene.helper!.at, layer: 3 });
-      expect(path[path.length - 1]).toMatchObject({ x: 4, layer: 1 });
+      expect(path[0]).toMatchObject({ ...scene.helper!.at, layer: 9 });
+      expect(path[path.length - 1]).toMatchObject({ x: 4, layer: 3 });
     });
 
     it('the truck model can be built on the road and then drives to the fire', () => {
@@ -132,7 +132,7 @@ describe('Story scenes', () => {
       expect(helperPath(scene, [])).toBeNull();
       const built = put(scene, [], 2, 2, 5, 6);
       const way = helperPath(scene, built)!;
-      expect(way[way.length - 1].layer).toBe(3);
+      expect(way[way.length - 1].layer).toBe(9);
       // Without the vine ladder Torki could not follow; with it he can.
       expect(findPath({ ...scene, reward: undefined }, built, true)).toBeNull();
       expect(findPath(scene, built, true)).not.toBeNull();
@@ -164,7 +164,7 @@ describe('Story scenes', () => {
       expect(helperPath(scene, [])).toBeNull();
       const built = put(scene, [], 1, 2, 3, 5);
       const way = helperPath(scene, built)!;
-      expect(way[way.length - 1]).toMatchObject({ x: 3, y: 5, layer: 2 });
+      expect(way[way.length - 1]).toMatchObject({ x: 3, y: 5, layer: 6 });
       expect(findPath(scene, built, true)).not.toBeNull();
     });
   });
@@ -186,7 +186,7 @@ describe('Story scenes', () => {
       expect(helperPath(scene, [])).toBeNull();
       for (let x = 0; x < 12; x++) for (let y = 0; y < 12; y++) {
         const one = put(scene, [], 1, 1, x, y);
-        if (one[0].z === 1) expect([x, y, helperPath(scene, one)]).toEqual([x, y, null]);
+        if (one[0].z === 3) expect([x, y, helperPath(scene, one)]).toEqual([x, y, null]);
       }
       const built = put(scene, put(scene, [], 1, 1, 2, 9), 1, 1, 3, 2);
       const way = helperPath(scene, built)!;
@@ -196,8 +196,8 @@ describe('Story scenes', () => {
 
     it('rock and ledge: the duck needs a step down and a step up, not just one of them', () => {
       const scene = getScene('reeds')!;
-      const down = { id: 'a', x: 8, y: 0, z: 1, w: 1, d: 2, color: 'red' as const };
-      const up = { id: 'b', x: 3, y: 5, z: 1, w: 1, d: 2, color: 'red' as const };
+      const down = { id: 'a', x: 8, y: 0, z: 3, w: 1, d: 2, color: 'red' as const };
+      const up = { id: 'b', x: 3, y: 5, z: 3, w: 1, d: 2, color: 'red' as const };
       expect(helperPath(scene, [])).toBeNull();
       expect(helperPath(scene, [down])).toBeNull();
       expect(helperPath(scene, [up])).toBeNull();
@@ -208,7 +208,7 @@ describe('Story scenes', () => {
 
     it('the ice rock: no single brick anywhere is enough, two are', () => {
       const scene = getScene('maze')!;
-      const at = (id: string, x: number, y: number) => ({ id, x, y, z: 1, w: 1, d: 1, color: 'red' as const });
+      const at = (id: string, x: number, y: number) => ({ id, x, y, z: 3, w: 1, d: 1, color: 'red' as const });
       expect(helperPath(scene, [])).toBeNull();
       for (let x = 0; x < 12; x++) for (let y = 0; y < 12; y++) expect(helperPath(scene, [at('a', x, y)])).toBeNull();
       const two = [at('a', 2, 1), at('b', 3, 7)];

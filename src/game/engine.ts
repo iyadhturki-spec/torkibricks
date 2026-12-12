@@ -2,7 +2,7 @@
  * Round generators for the choice games. Pure and seeded, so a level always plays the same
  * way and can be tested. Adding a game = adding a generator here.
  */
-import type { Brick } from '@/domain/challenges';
+import { BRICK, type Brick } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
 import type { GameKind, Round, Tier, TopCell, Visual } from './types';
@@ -42,7 +42,7 @@ export function seedOf(text: string): number {
 
 let counter = 0;
 export function brick(x: number, y: number, z: number, w: number, d: number, color: BrickColor): Brick {
-  return { id: `g${counter++}`, x, y, z, w, d, color };
+  return { id: `g${counter++}`, x, y, z: z * BRICK, w, d, color };
 }
 const bricks = (...list: Brick[]): Visual => ({ type: 'bricks', bricks: list });
 const num = (value: number): Visual => ({ type: 'number', value });
@@ -551,7 +551,7 @@ export function placeable(model: Brick[], placed: Set<string>): Brick[] {
     if (placed.has(b.id)) return false;
     if (b.z === 0) return true;
     return model
-      .filter((p) => p.z === b.z - 1 && p.x < b.x + b.w && b.x < p.x + p.w && p.y < b.y + b.d && b.y < p.y + p.d)
+      .filter((p) => p.z === b.z - BRICK && p.x < b.x + b.w && b.x < p.x + p.w && p.y < b.y + b.d && b.y < p.y + p.d)
       .every((p) => placed.has(p.id));
   });
 }

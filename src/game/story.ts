@@ -3,10 +3,10 @@
  * The child builds the way (a bridge, steps), and when a path exists Torki walks it.
  * Scenes are data; the rules below decide where Torki can walk.
  */
-import type { Brick } from '@/domain/challenges';
+import { BRICK, fromLayers, topOf, type Brick } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
-import { PLATE } from './build3d';
+import { fills, PLATE } from './build3d';
 
 export interface Spot {
   x: number;
@@ -42,7 +42,7 @@ export interface StoryScene {
   sizes: [number, number][];
 }
 
-const block = (id: string, x: number, y: number, z: number, w: number, d: number, color: BrickColor): Brick => ({ id: `land:${id}`, x, y, z, w, d, color });
+const block = (id: string, x: number, y: number, z: number, w: number, d: number, color: BrickColor): Brick => ({ id: `land:${id}`, x, y, z: z * BRICK, w, d, color });
 const cells = (x0: number, x1: number, y0: number, y1: number): Spot[] => {
   const out: Spot[] = [];
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push({ x, y });
@@ -51,12 +51,12 @@ const cells = (x0: number, x1: number, y0: number, y1: number): Spot[] => {
 const strip = (x0: number, x1: number): Spot[] => cells(x0, x1, 0, PLATE - 1);
 
 /** The fire truck, as the child builds it: four bricks standing on the ground. */
-const TRUCK: Brick[] = [
+const TRUCK: Brick[] = fromLayers([
   { id: 'truck:base', x: 0, y: 0, z: 1, w: 4, d: 2, color: 'red' },
   { id: 'truck:cab', x: 0, y: 0, z: 2, w: 2, d: 2, color: 'white' },
   { id: 'truck:back', x: 2, y: 0, z: 2, w: 2, d: 2, color: 'red' },
   { id: 'truck:light', x: 0, y: 0, z: 3, w: 1, d: 2, color: 'blue' },
-];
+]);
 
 export const STORY: StoryScene[] = [
   {
@@ -352,11 +352,11 @@ export const STORY: StoryScene[] = [
 
 export const getScene = (id: string) => STORY.find((s) => s.id === id);
 
-/** How high one can stand on a cell: the top of the highest brick there, in layers. */
+/** How high one can stand on a cell: the top of the highest piece there, in plates. */
 export function heightAt(bricks: Brick[], x: number, y: number): number {
   let h = 0;
   for (const b of bricks) {
-    if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d) h = Math.max(h, b.z + 1);
+    if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d) h = Math.max(h, topOf(b));
   }
   return h;
 }
@@ -374,17 +374,23 @@ export function floorOf(scene: Pick<StoryScene, 'land' | 'water'>, built: Brick[
   // filled[x][y] = the layers a brick occupies in that cell.
   const filled: Set<number>[][] = Array.from({ length: PLATE }, () => Array.from({ length: PLATE }, () => new Set<number>()));
   for (const b of all) {
-    for (let x = Math.max(0, b.x); x < Math.min(PLATE, b.x + b.w); x++) {
-      for (let y = Math.max(0, b.y); y < Math.min(PLATE, b.y + b.d); y++) filled[x][y].add(b.z);
+    for (const f of fills(b)) {
+      if (f.x < 0 || f.y < 0 || f.x >= PLATE || f.y >= PLATE) continue;
+      for (let z = f.from; z < f.to; z++) filled[f.x][f.y].add(z);
     }
   }
+  // Feet at `layer` (in plates): something solid right under them, and one brick of room above.
   return (x: number, y: number, layer: number) => {
-    if (x < 0 || y < 0 || x >= PLATE || y >= PLATE || filled[x][y].has(layer) || no.has(`${x},${y}`)) return false;
+    if (x < 0 || y < 0 || x >= PLATE || y >= PLATE || no.has(`${x},${y}`)) return false;
+    for (let z = layer; z < layer + BRICK; z++) if (filled[x][y].has(z)) return false;
     return layer === 0 ? swim || !wet.has(`${x},${y}`) : filled[x][y].has(layer - 1);
   };
 }
 
-/** Breadth-first search over places one can stand, hopping one cell and at most `climb` layers at a time. */
+/** The height changes one hop can take, smallest first: up to `bricks` bricks up or down, counted in plates. */
+export const hops = (bricks = 1): number[] => Array.from({ length: bricks * BRICK * 2 + 1 }, (_, i) => (i % 2 ? (i + 1) / 2 : -i / 2));
+
+/** Breadth-first search over places one can stand, hopping one cell and at most `climb` bricks up or down at a time. */
 function search(scene: StoryScene, built: Brick[], from: Spot, isGoal: (n: Node) => boolean, banned: Spot[], climb = 1, swim = false): Node[] | null {
   const floor = floorOf(scene, built, banned, swim);
   const start = { ...from, layer: heightAt(scene.land, from.x, from.y) };
@@ -406,7 +412,7 @@ function search(scene: StoryScene, built: Brick[], from: Spot, isGoal: (n: Node)
       [0, -1],
       [-1, 0],
     ]) {
-      for (const dl of climb > 1 ? [0, 1, -1, 2, -2] : [0, 1, -1]) {
+      for (const dl of hops(climb)) {
         const next = { x: here.x + dx, y: here.y + dy, layer: here.layer + dl };
         if (next.layer < 0 || cameFrom.has(key(next)) || !floor(next.x, next.y, next.layer)) continue;
         cameFrom.set(key(next), here);
@@ -444,7 +450,7 @@ export function helperPath(scene: StoryScene, built: Brick[], from: Spot | undef
   const hazard = scene.hazard;
   if (!hazard || !from) return null;
   const near = (n: Node) =>
-    hazard.cells.some((c) => Math.abs(c.x - n.x) + Math.abs(c.y - n.y) === 1 && Math.abs(heightAt(scene.land, c.x, c.y) - n.layer) <= 1);
+    hazard.cells.some((c) => Math.abs(c.x - n.x) + Math.abs(c.y - n.y) === 1 && Math.abs(heightAt(scene.land, c.x, c.y) - n.layer) <= BRICK);
   const kind = scene.helper?.kind;
   if (kind === 'penguin') return slide(scene, built, from, near, [...hazard.cells, scene.torki, scene.friend]);
   return search(scene, built, from, near, hazard.cells, kind === 'monkey' ? 2 : 1, kind === 'duck');

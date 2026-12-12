@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import Svg, { Ellipse, G, Polygon, Rect } from 'react-native-svg';
 
-import type { Brick } from '@/domain/challenges';
+import { topOf, type Brick } from '@/domain/challenges';
 import { bounds, drawOrder, HEIGHT, openStuds, project, UNIT } from '@/domain/iso';
 
 import { brick as brickColors, color } from '../tokens';
@@ -62,7 +62,7 @@ export function BrickView({ items, dimOld = true, width = '100%', height = 240, 
         const left = tintOf(base.side);
         const right = tintOf(base.dark);
         const stud = tintOf(base.stud);
-        const zt = b.z + 1;
+        const zt = topOf(b);
         const A = project(b.x, b.y, zt);
         const B = project(b.x + b.w, b.y, zt);
         const C = project(b.x + b.w, b.y + b.d, zt);

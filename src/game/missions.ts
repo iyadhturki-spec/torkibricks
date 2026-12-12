@@ -3,11 +3,11 @@
  * rocks roll and carts drive, and the child builds, blocks or moves parts while it all happens.
  * Missions are data; `step` moves everything one beat forward and is the only rule.
  */
-import type { Brick } from '@/domain/challenges';
+import { BRICK, fromLayers, type Brick } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
 import { PLATE } from './build3d';
-import { floorOf, heightAt, type Node, type Spot, type StoryWorld } from './story';
+import { floorOf, heightAt, hops, type Node, type Spot, type StoryWorld } from './story';
 
 export type FriendHat = 'duck' | 'monkey' | 'penguin' | 'cat' | 'rabbit' | 'torki' | 'gorilla';
 export interface Look {
@@ -45,7 +45,7 @@ export interface Mission {
   beat: number;
 }
 
-const block = (id: string, x: number, y: number, z: number, w: number, d: number, color: BrickColor): Brick => ({ id: `land:${id}`, x, y, z, w, d, color });
+const block = (id: string, x: number, y: number, z: number, w: number, d: number, color: BrickColor): Brick => ({ id: `land:${id}`, x, y, z: z * BRICK, w, d, color });
 const line = (x0: number, y0: number, x1: number, y1: number): Spot[] => {
   const out: Spot[] = [];
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
@@ -129,10 +129,10 @@ export const MISSIONS: Mission[] = [
     walkers: [{ look: { tint: 'white', hat: 'rabbit' }, from: { x: 10, y: 3 } }],
     home: { x: 1, y: 6 },
     homeLook: { tint: 'white', hat: 'rabbit' },
-    loose: [
-      { id: 'crate1', x: 9, y: 9, z: 1, w: 2, d: 2, color: 'orange' },
-      { id: 'crate2', x: 9, y: 9, z: 2, w: 2, d: 2, color: 'yellow' },
-    ],
+    loose: fromLayers([
+      { id: 'crate1', x: 9, y: 9, z: 1, w: 2, d: 2, color: 'orange' as const },
+      { id: 'crate2', x: 9, y: 9, z: 2, w: 2, d: 2, color: 'yellow' as const },
+    ]),
     colors: ['orange'],
     sizes: [],
     beat: 600,
@@ -257,7 +257,7 @@ export function reach(floor: (x: number, y: number, layer: number) => boolean, f
       [0, -1],
       [1, 0],
     ]) {
-      for (const dl of [0, 1, -1]) {
+      for (const dl of hops()) {
         const next = { x: here.x + dx, y: here.y + dy, layer: here.layer + dl };
         if (next.layer < 0 || came.has(key(next)) || !floor(next.x, next.y, next.layer)) continue;
         came.set(key(next), { node: next, from: here, steps });

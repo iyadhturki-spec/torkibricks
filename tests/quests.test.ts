@@ -2,7 +2,7 @@ import type { Brick } from '@/domain/challenges';
 import { friendStarts, getQuest, LANDS, mirrored, pyramidLayers, QUESTS, rainbow, wallLength, wander, worldFriends } from '@/game/quests';
 
 let n = 0;
-const b = (x: number, y: number, z: number, w: number, d: number, color: Brick['color'] = 'red'): Brick => ({ id: `t${n++}`, x, y, z, w, d, color });
+const b = (x: number, y: number, z: number, w: number, d: number, color: Brick['color'] = 'red'): Brick => ({ id: `t${n++}`, x, y, z: z * 3, w, d, color });
 const measure = (id: string, bricks: Brick[]) => getQuest(id)!.measure(bricks);
 const rainbowColours = ['red', 'blue', 'yellow', 'green', 'orange', 'purple'] as const;
 
@@ -21,6 +21,12 @@ const ANSWERS: Record<string, Brick[]> = {
   // Posts on both banks, a long brick across the canal on top of them, and the posts double as steps.
   bridge: [b(2, 5, 1, 2, 2), b(8, 5, 1, 2, 2), b(3, 5, 2, 6, 2)],
   mirror: [b(0, 0, 0, 6, 2, 'blue'), b(6, 0, 0, 6, 2, 'blue'), b(4, 4, 0, 2, 2, 'red'), b(6, 4, 0, 2, 2, 'red')],
+  road: [0, 4].map((x) => ({ ...b(x + 2, 5, 0, 4, 1, 'grey'), kind: 'tile' as const })),
+  house: [
+    { ...b(4, 4, 0, 3, 1), kind: 'door' as const },
+    { ...b(7, 4, 0, 2, 1), kind: 'window' as const },
+    ...[4, 5, 6, 7].map((x) => ({ ...b(x, 4, 3, 1, 1), kind: 'slope' as const })),
+  ],
   castle: Array.from({ length: 30 }, (_, i) => b((i % 6) * 2, Math.floor(i / 6) % 2 * 2, Math.floor(i / 12), 2, 2, rainbowColours[i % 4])).concat([b(0, 8, 3, 2, 2), b(0, 8, 4, 2, 2)]),
 };
 
@@ -58,6 +64,12 @@ describe("builder's quests", () => {
     expect(measure('pen', ANSWERS.pen.filter((k) => !(k.x === 8 && k.w === 1))).done).toBe(false);
   });
 
+  it('a road counts tiles in a straight line only, and a low roof is no roof', () => {
+    expect(measure('road', [{ ...b(0, 0, 0, 4, 1), kind: 'tile' }, { ...b(0, 1, 0, 4, 1), kind: 'tile' }])).toMatchObject({ now: 4, done: false });
+    expect(measure('road', [b(0, 0, 0, 4, 1), b(4, 0, 0, 4, 1)]).now).toBe(0);
+    expect(measure('house', ANSWERS.house.map((k) => (k.kind === 'slope' ? { ...k, z: 3 } : k)))).toMatchObject({ now: 2, done: false });
+  });
+
   it('the canal bridge must be reachable from both banks', () => {
     expect(measure('bridge', ANSWERS.bridge.slice(1)).done).toBe(false);
   });
@@ -76,8 +88,8 @@ describe('own worlds', () => {
 
   it('friends start on dry places and only wander to places they can stand', () => {
     for (const land of LANDS) {
-      const starts = friendStarts(land, [], 11);
-      expect(starts).toHaveLength(11);
+      const starts = friendStarts(land, [], 13);
+      expect(starts).toHaveLength(13);
       const wet = new Set(land.water.map((s) => `${s.x},${s.y}`));
       for (const s of starts) expect(s.layer > 0 || !wet.has(`${s.x},${s.y}`)).toBe(true);
       for (let i = 0; i < 20; i++) {

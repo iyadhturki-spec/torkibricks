@@ -2,11 +2,12 @@ import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import type { Brick } from '@/domain/challenges';
+import { BRICK, heightOf, type Brick, type PieceKind } from '@/domain/challenges';
 import { BrickView, brick as brickColors, Button, Chunky, color, IconButton, radius, space, Txt, type BrickColor } from '@/design';
 import { useT } from '@/i18n';
 
-import { isFree, landing, replaced, turned, type Piece } from '../build3d';
+import { holds, isFree, landing, replaced, turned, type Piece } from '../build3d';
+import { KIND_SIZES } from '../catalogue';
 import { click, nope, unclick } from '../sound';
 import { BrickScene, type Pointed } from '../three/scene';
 import type { Builder3DProps } from './Builder3D.types';
@@ -25,7 +26,7 @@ function Arrow({ turn }: { turn: number }) {
 }
 
 /** The 3D building table with its controls: choose a piece, turn it, tap where it goes. */
-export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, limit }: Builder3DProps) {
+export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, limit, kinds }: Builder3DProps) {
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<BrickScene | null>(null);
@@ -47,16 +48,19 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   const live = useRef({ bricks, mode, piece, picked, locked, land, blocked, limit });
   live.current = { bricks, mode, piece, picked, locked, land, blocked, limit };
   /** A brick may not land on a character: not on his feet, not on his head. */
-  const clear = useCallback((spot: { x: number; y: number; z: number; w: number; d: number }) => {
+  const clear = useCallback((spot: Omit<Brick, 'id'>, ignoreId?: string) => {
+    // A character needs his own cell free, two bricks high.
     const hit = (live.current.blocked ?? []).some(
-      (c) => c.x >= spot.x && c.x < spot.x + spot.w && c.y >= spot.y && c.y < spot.y + spot.d && (spot.z === c.layer || spot.z === c.layer + 1),
+      (c) => c.x >= spot.x && c.x < spot.x + spot.w && c.y >= spot.y && c.y < spot.y + spot.d && spot.z < c.layer + 2 * BRICK && spot.z + heightOf(spot) > c.layer,
     );
-    if (hit) {
+    // A piece must grip: on the table or on studs. Tiles and slopes are smooth on top.
+    const loose = !hit && !holds([...live.current.land, ...live.current.bricks], spot, ignoreId);
+    if (hit || loose) {
       nope();
       setCarried(null);
-      setNote('busy');
+      setNote(hit ? 'busy' : 'smooth');
     }
-    return !hit;
+    return !hit && !loose;
   }, []);
   const walked = useRef(onWalkDone);
   walked.current = onWalkDone;
@@ -109,7 +113,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         if (!b || !hit) return setCarried(null);
         const spot = landing([...s.land, ...s.bricks], b, hit, id);
         if (spot.x === b.x && spot.y === b.y && spot.z === b.z) return setCarried(null);
-        if (!clear(spot)) return;
+        if (!clear(spot, id)) return;
         commit(s.bricks.map((x) => (x.id === id ? { ...b, ...spot } : x)), id);
       },
       onHover: (hit: Pointed | null) => {
@@ -150,7 +154,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         const b = s.bricks.find((x) => x.id === s.picked);
         if (!b || hit.brickId === b.id) return;
         const spot = landing([...s.land, ...s.bricks], b, hit, b.id);
-        if (!clear(spot)) return;
+        if (!clear(spot, b.id)) return;
         commit(s.bricks.map((x) => (x.id === b.id ? { ...b, ...spot } : x)), b.id);
         scene.setGhost(null);
       },
@@ -205,7 +209,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     const world = [...land, ...bricks];
     const next = replaced(world, pickedBrick.id, { dx: dx * sign, dy: dy * sign });
     if (next === world) return setNote('stuck');
-    if (!clear(next.find((b) => b.id === pickedBrick.id)!)) return;
+    if (!clear(next.find((b) => b.id === pickedBrick.id)!, pickedBrick.id)) return;
     commit(next.filter((b) => !isLand(b.id)), pickedBrick.id);
   };
   const turnPiece = () => {
@@ -213,7 +217,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       const world = [...land, ...bricks];
       const next = replaced(world, pickedBrick.id, { turn: true });
       if (next === world) return setNote('stuck');
-      if (!clear(next.find((b) => b.id === pickedBrick.id)!)) return;
+      if (!clear(next.find((b) => b.id === pickedBrick.id)!, pickedBrick.id)) return;
       commit(next.filter((b) => !isLand(b.id)), pickedBrick.id);
     }
     setPiece(turned(piece));
@@ -232,8 +236,15 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
     changed.current?.(before);
   };
 
+  const kind: PieceKind = piece.kind ?? 'brick';
+  const offered = kind === 'brick' ? sizes : KIND_SIZES[kind];
+  const pickKind = (k: PieceKind) => {
+    const s = (k === 'brick' ? sizes : KIND_SIZES[k])[0];
+    setPiece({ color: piece.color, w: s[1], d: s[0], ...(k === 'brick' ? {} : { kind: k }), ...(k === 'slope' ? { face: 0 as const } : {}) });
+  };
+  const swatch = colors.length > 12 ? 40 : 52;
   const sameSize = (s: [number, number]) => Math.min(piece.w, piece.d) === s[0] && Math.max(piece.w, piece.d) === s[1];
-  const hint = note === 'limit' ? t('game.b3d.limit') : note === 'busy' ? t('game.b3d.busy') : note === 'stuck' ? t('game.b3d.stuck') : mode === 'add' ? t('game.b3d.addHint') : pickedBrick ? t('game.b3d.moveHint2') : t('game.b3d.moveHint');
+  const hint = note === 'smooth' ? t('game.b3d.smooth') : note === 'limit' ? t('game.b3d.limit') : note === 'busy' ? t('game.b3d.busy') : note === 'stuck' ? t('game.b3d.stuck') : mode === 'add' ? t('game.b3d.addHint') : pickedBrick ? t('game.b3d.moveHint2') : t('game.b3d.moveHint');
 
   return (
     <View style={{ gap: space.md }}>
@@ -303,6 +314,17 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
 
       {mode === 'add' ? (
         <View style={{ gap: space.sm, opacity: locked ? 0.35 : 1 }}>
+          {kinds && kinds.length > 1 ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, justifyContent: 'center' }}>
+              {kinds.map((k) => (
+                <Chunky key={k} tone={kind === k ? 'ink' : 'card'} onPress={() => pickKind(k)} accessibilityRole="radio" accessibilityState={{ selected: kind === k }} testID={`b3d-kind-${k}`} faceStyle={{ paddingVertical: 6, paddingHorizontal: 12 }}>
+                  <Txt variant="label" tint={kind === k ? color.white : color.ink}>
+                    {t(`game.b3d.kinds.${k}`)}
+                  </Txt>
+                </Chunky>
+              ))}
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', direction: 'ltr' }}>
             {colors.map((c: BrickColor) => (
               <Pressable
@@ -313,9 +335,10 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
                 accessibilityLabel={t(`board.colors.${c}`) as string}
                 testID={`b3d-color-${c}`}
                 style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: 26,
+                  width: swatch,
+                  height: swatch,
+                  borderRadius: swatch / 2,
+                  opacity: c.startsWith('clear') ? 0.6 : 1,
                   backgroundColor: brickColors[c].top,
                   borderWidth: piece.color === c ? 5 : 2,
                   borderColor: piece.color === c ? color.ink : brickColors[c].dark,
@@ -324,7 +347,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
             ))}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', direction: 'ltr' }}>
-            {sizes.map((s) => (
+            {offered.map((s) => (
               <Chunky
                 key={s.join('x')}
                 tone={sameSize(s) ? 'ink' : 'card'}
@@ -337,7 +360,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
                 faceStyle={{ padding: 6, alignItems: 'center' }}>
                 <View style={{ width: '100%', height: 48 }}>
                   <BrickView
-                    items={[{ brick: { id: 's', x: 0, y: 0, z: 0, w: s[1], d: s[0], color: piece.color }, isNew: false }]}
+                    items={[{ brick: { id: 's', x: 0, y: 0, z: 0, w: s[1], d: s[0], color: piece.color, ...(kind === 'brick' ? {} : { kind }) }, isNew: false }]}
                     dimOld={false}
                     height={48}
                     scaleBox={{ width: 150, height: 90 }}

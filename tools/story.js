@@ -16,7 +16,7 @@ const tag = process.env.TAG || '';
   const tap = async (id) => { await page.locator(`[data-testid="${id}"]:visible`).first().click(); };
   const place = async (x, y, layer) => {
     await page.locator('[data-testid="b3d-canvas"]').scrollIntoViewIfNeeded(); await page.waitForTimeout(100);
-    const p = await page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x, y, l), [x, y, layer]);
+    const p = await page.evaluate(([x, y, l]) => globalThis.__torkiScene.toScreen(x, y, l * 3), [x, y, layer]);
     await page.mouse.click(p.x, p.y); await page.waitForTimeout(200);
   };
   const scenes = [

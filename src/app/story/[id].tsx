@@ -138,7 +138,7 @@ function StoryScene({ id }: { id: string }) {
     // The place where the vine ladder will hang stays free too.
     const ladder = (scene.reward ?? []).flatMap((b) => {
       const out: Place[] = [];
-      for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.d; y++) out.push({ x, y, layer: b.z }, { x, y, layer: b.z + 1 });
+      for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.d; y++) out.push({ x, y, layer: b.z });
       return out;
     });
     return [...actors.filter((a) => !a.kind || a.kind === 'brickling' || a.kind === 'truck'), ...hazard, ...ladder];

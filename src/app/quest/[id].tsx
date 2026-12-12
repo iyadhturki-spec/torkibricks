@@ -2,9 +2,10 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import type { Brick } from '@/domain/challenges';
+import { topOf, type Brick } from '@/domain/challenges';
 import { Button, Chunky, color, IconButton, Screen, space, Torki, Txt } from '@/design';
 import { useGame } from '@/game/progress';
+import { KINDS } from '@/game/catalogue';
 import { ALL_COLORS, ALL_SIZES, getQuest, QUESTS, type Quest } from '@/game/quests';
 import { cheer } from '@/game/sound';
 import { heightAt } from '@/game/story';
@@ -49,7 +50,7 @@ function QuestScreen({ quest }: { quest: Quest }) {
     once.current = true;
     cheer();
     const top = built.reduce((best, b) => (b.z >= best.z ? b : best), built[0]);
-    setEffect({ key: Date.now(), kind: 'confetti', x: top?.x ?? 6, y: top?.y ?? 6, layer: (top?.z ?? 0) + 1 });
+    setEffect({ key: Date.now(), kind: 'confetti', x: top?.x ?? 6, y: top?.y ?? 6, layer: top ? topOf(top) : 0 });
     win(`quest-${quest.id}`, 3);
     setWon(true);
   }, [progress.done, built, quest, win]);
@@ -112,7 +113,7 @@ function QuestScreen({ quest }: { quest: Quest }) {
           </View>
         </Chunky>
       )}
-      <Builder3D scenery={quest.scenery} colors={ALL_COLORS} sizes={ALL_SIZES} fixed={quest.land} water={quest.water} actors={actors} blocked={blocked} effect={effect} onChange={setBuilt} height={440} />
+      <Builder3D scenery={quest.scenery} colors={ALL_COLORS} sizes={ALL_SIZES} kinds={KINDS} fixed={quest.land} water={quest.water} actors={actors} blocked={blocked} effect={effect} onChange={setBuilt} height={440} />
     </Screen>
   );
 }

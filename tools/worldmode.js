@@ -6,7 +6,7 @@ const base = process.env.BASE || 'http://localhost:4173';
 const lang = process.env.APP_LANG || 'en';
 const size = (process.env.SIZE || '900x1000').split('x').map(Number);
 let n = 0;
-const b = (x, y, z, w, d, color = 'red') => ({ id: `t${n++}`, x, y, z, w, d, color });
+const b = (x, y, z, w, d, color = 'red') => ({ id: `t${n++}`, x, y, z: z * 3, w, d, color });
 const C = ['red', 'blue', 'yellow', 'green', 'orange', 'purple'];
 const ANSWERS = {
   tower: [0, 1, 2, 3, 4, 5].map((z) => b(5, 5, z, 2, 2)),
@@ -18,6 +18,8 @@ const ANSWERS = {
   pen: [0, 1].flatMap((z) => [b(4, 4, z, 5, 1, 'brown'), b(4, 8, z, 5, 1, 'brown'), b(4, 5, z, 1, 3, 'brown'), b(8, 5, z, 1, 3, 'brown')]),
   bridge: [b(2, 5, 1, 2, 2), b(8, 5, 1, 2, 2), b(3, 5, 2, 6, 2, 'yellow')],
   mirror: [b(0, 0, 0, 6, 2, 'blue'), b(6, 0, 0, 6, 2, 'blue'), b(4, 4, 0, 2, 2, 'red'), b(6, 4, 0, 2, 2, 'red')],
+  road: [0, 4].map((x) => ({ ...b(x + 2, 5, 0, 4, 1, 'grey'), kind: 'tile' })),
+  house: [{ ...b(4, 4, 0, 3, 1), kind: 'door' }, { ...b(7, 4, 0, 2, 1), kind: 'window' }, ...[4, 5, 6, 7].map((x) => ({ ...b(x, 4, 3, 1, 1), kind: 'slope' }))],
   castle: Array.from({ length: 30 }, (_, i) => b((i % 6) * 2, (Math.floor(i / 6) % 2) * 2, Math.floor(i / 12), 2, 2, C[i % 4])).concat([b(0, 8, 3, 2, 2), b(0, 8, 4, 2, 2)]),
 };
 (async () => {
@@ -50,7 +52,7 @@ const ANSWERS = {
     console.log(id, 'won');
   }
   const friends = await vis('world-friends').innerText();
-  if (!friends.includes('11') && !friends.includes('١١')) errors.push('expected 11 friends after all quests: ' + friends);
+  if (!friends.includes('13') && !friends.includes('١٣')) errors.push('expected 13 friends after all quests: ' + friends);
   await shot('hub-after');
   for (const land of ['meadow', 'lake', 'hills', 'snow']) {
     await vis(`world-${land}`).click();

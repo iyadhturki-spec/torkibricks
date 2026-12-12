@@ -7,12 +7,14 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-import type { Brick } from '@/domain/challenges';
-import { brick as brickColors, color as ui } from '@/design/tokens';
+import { BRICK, heightOf, topOf, type Brick } from '@/domain/challenges';
+import { brick as brickColors, color as ui, isClear } from '@/design/tokens';
 
-import { PLATE } from '../build3d';
+import { hasStuds, PLATE } from '../build3d';
 
 const LAYER = 1.2;
+/** One plate of height: a third of a brick. */
+const UNIT_H = LAYER / 3;
 const GAP = 0.04;
 const STUD_R = 0.3;
 const STUD_H = 0.2;
@@ -61,31 +63,44 @@ export interface SceneEvents {
 type Shape = Omit<Brick, 'id'>;
 
 const studGeo = new THREE.CylinderGeometry(STUD_R, STUD_R, STUD_H, 28);
-const boxCache = new Map<string, THREE.BufferGeometry>();
-function geometry(w: number, d: number, grow = 0) {
-  const key = `${w}x${d}+${grow}`;
-  let g = boxCache.get(key);
+const tubeGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.3, 20, 1, true);
+const geoCache = new Map<string, THREE.BufferGeometry>();
+const cached = (key: string, make: () => THREE.BufferGeometry) => {
+  let g = geoCache.get(key);
   if (!g) {
-    g = new RoundedBoxGeometry(w - GAP + grow, LAYER - GAP / 2 + grow, d - GAP + grow, 4, 0.09);
-    boxCache.set(key, g);
+    g = make();
+    geoCache.set(key, g);
   }
   return g;
+};
+/** A rounded block w by d studs and `high` units tall, standing on the ground. */
+const block = (w: number, high: number, d: number, grow = 0) =>
+  cached(`b${w}x${high}x${d}+${grow}`, () => new RoundedBoxGeometry(w - GAP + grow, high - GAP / 2 + grow, d - GAP + grow, 4, Math.min(0.09, high / 3)).translate(0, high / 2, 0));
+
+/** A flat outline pushed out to a solid, one stud deep, centred on the footprint. `points` are [along, up]. */
+function profile(key: string, long: number, deep: number, draw: (s: THREE.Shape) => void) {
+  return cached(key, () => {
+    const s = new THREE.Shape();
+    draw(s);
+    return new THREE.ExtrudeGeometry(s, { depth: deep - GAP, bevelEnabled: false, curveSegments: 10 }).translate(-long / 2, 0, -(deep - GAP) / 2);
+  });
 }
 
 /** Glossy moulded plastic. One material per colour and look, shared by every brick. */
 const materials = new Map<string, THREE.Material>();
-function plastic(hex: string, ghost: boolean): THREE.Material {
-  const key = `${hex}${ghost ? 'g' : ''}`;
+function plastic(hex: string, ghost: boolean, clear = false): THREE.Material {
+  const key = `${hex}${ghost ? 'g' : ''}${clear ? 'c' : ''}`;
   let m = materials.get(key);
   if (!m) {
+    const thin = ghost || clear;
     m = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(hex),
-      roughness: 0.32,
+      roughness: clear ? 0.08 : 0.32,
       metalness: 0,
       clearcoat: 0.7,
       clearcoatRoughness: 0.25,
-      transparent: ghost,
-      opacity: ghost ? 0.5 : 1,
+      transparent: thin,
+      opacity: ghost ? 0.5 : clear ? 0.62 : 1,
       depthWrite: !ghost,
     });
     materials.set(key, m);
@@ -97,34 +112,122 @@ const haloMaterial = new THREE.MeshBasicMaterial({
   side: THREE.BackSide,
 });
 
+/**
+ * One piece, drawn from simple solids. Every kind is made here: bricks, plates and tiles are blocks
+ * of different heights, round pieces are cylinders, slopes, arches and door frames are outlines
+ * pushed out one stud deep, and wall elements are thin panels between two rails.
+ */
 function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked'): THREE.Group {
   const c = brickColors[shape.color];
   const group = new THREE.Group();
   const ghost = look === 'ghost';
-  const material = plastic(c.top, ghost);
-  const box = new THREE.Mesh(geometry(shape.w, shape.d), material);
-  box.position.y = LAYER / 2;
-  box.castShadow = !ghost;
-  box.receiveShadow = !ghost;
-  group.add(box);
-  for (let i = 0; i < shape.w; i++) {
-    for (let j = 0; j < shape.d; j++) {
-      const s = new THREE.Mesh(studGeo, material);
-      s.position.set(i + 0.5 - shape.w / 2, LAYER + STUD_H / 2 - GAP / 2, j + 0.5 - shape.d / 2);
-      s.castShadow = !ghost;
-      s.receiveShadow = !ghost;
-      group.add(s);
+  const material = plastic(c.top, ghost, isClear(shape.color));
+  const kind = shape.kind ?? 'brick';
+  const high = heightOf(shape) * UNIT_H;
+  const { w, d } = shape;
+  const add = (geo: THREE.BufferGeometry, x = 0, y = 0, z = 0, mat: THREE.Material = material) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = !ghost;
+    m.receiveShadow = !ghost;
+    group.add(m);
+    return m;
+  };
+  // Thin and outlined pieces are drawn lying along x and turned when the piece runs along y.
+  const alongX = w >= d;
+  const long = Math.max(w, d);
+  const turn = new THREE.Group();
+  if (!alongX) turn.rotation.y = Math.PI / 2;
+  const lay = (geo: THREE.BufferGeometry, x = 0, y = 0, z = 0, mat: THREE.Material = material) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = !ghost;
+    m.receiveShadow = !ghost;
+    turn.add(m);
+  };
+
+  if (kind === 'round' && w === d) {
+    add(cached(`r${w}x${high}`, () => new THREE.CylinderGeometry(w / 2 - GAP, w / 2 - GAP, high - GAP / 2, 32).translate(0, high / 2, 0)));
+  } else if (kind === 'slope') {
+    // The slope runs down along its face; the high edge is one stud deep (less on a short slope).
+    const face = shape.face ?? 0;
+    const run = face % 2 === 0 ? w : d;
+    const wide = face % 2 === 0 ? d : w;
+    const flat = run > 1 ? 1 : 0.25;
+    const mesh = add(
+      profile(`s${run}x${wide}`, run, wide, (s) => {
+        s.moveTo(0, 0);
+        s.lineTo(run - GAP, 0);
+        s.lineTo(run - GAP, UNIT_H * 0.6);
+        s.lineTo(flat, high - GAP / 2);
+        s.lineTo(0, high - GAP / 2);
+        s.closePath();
+      }),
+    );
+    mesh.rotation.y = [0, -Math.PI / 2, Math.PI, Math.PI / 2][face];
+  } else if (kind === 'arch' || kind === 'door') {
+    const leg = kind === 'door' ? 0.4 : 1;
+    const span = high - UNIT_H;
+    lay(
+      profile(`${kind}${long}`, long, 1, (s) => {
+        s.moveTo(0, 0);
+        s.lineTo(leg, 0);
+        if (kind === 'arch') {
+          s.lineTo(leg, 0.15);
+          s.quadraticCurveTo(leg, span, long / 2, span);
+          s.quadraticCurveTo(long - leg, span, long - leg, 0.15);
+        } else {
+          s.lineTo(leg, span);
+          s.lineTo(long - leg, span);
+        }
+        s.lineTo(long - leg, 0);
+        s.lineTo(long - GAP, 0);
+        s.lineTo(long - GAP, high - GAP / 2);
+        s.lineTo(0, high - GAP / 2);
+        s.closePath();
+      }),
+    );
+    group.add(turn);
+  } else if (kind === 'panel' || kind === 'window') {
+    // A rail below and above, one stud deep, and a thin wall (or a frame with a pane) between them.
+    lay(block(long, UNIT_H, 1));
+    lay(block(long, UNIT_H, 1), 0, high - UNIT_H);
+    if (kind === 'panel') lay(cached(`p${long}x${high}`, () => new THREE.BoxGeometry(long - GAP, high - UNIT_H * 2, 0.34).translate(0, high / 2, 0)));
+    else {
+      for (const sx of [-1, 1]) lay(cached(`wp${high}`, () => new THREE.BoxGeometry(0.22, high - UNIT_H * 2, 0.5).translate(0, high / 2, 0)), sx * (long / 2 - 0.13));
+      lay(cached(`wg${long}x${high}`, () => new THREE.BoxGeometry(long - 0.4, high - UNIT_H * 2, 0.08).translate(0, high / 2, 0)), 0, 0, 0, plastic('#BFE8FF', ghost, true));
     }
+    group.add(turn);
+  } else if (kind === 'fence') {
+    for (let i = 0; i < long; i++) lay(cached(`fp${high}`, () => new THREE.BoxGeometry(0.24, high, 0.24).translate(0, high / 2, 0)), i + 0.5 - long / 2);
+    for (const up of [0.35, 0.8]) lay(cached(`fr${long}`, () => new THREE.BoxGeometry(long - GAP, 0.14, 0.12)), 0, high * up);
+    group.add(turn);
+  } else {
+    add(block(w, high, d));
+  }
+
+  if (hasStuds(shape)) {
+    const round = kind === 'round' && w === d;
+    for (let i = 0; i < w; i++) {
+      for (let j = 0; j < d; j++) {
+        // A 2x2 round piece carries its four studs a little closer to the middle.
+        const pull = round && w > 1 ? 0.84 : 1;
+        add(studGeo, (i + 0.5 - w / 2) * pull, high + STUD_H / 2 - GAP / 2, (j + 0.5 - d / 2) * pull);
+      }
+    }
+  }
+  if (ghost && (kind === 'brick' || kind === 'plate')) {
+    // The piece in the air shows what is underneath: the tubes that grip the studs below.
+    for (let i = 1; i < w; i++) for (let j = 1; j < d; j++) add(tubeGeo, i - w / 2, 0.15, j - d / 2, plastic(c.dark, true));
   }
   if (look === 'picked') {
     // A white rim around the brick in the hand, drawn as a slightly larger shell seen from inside.
-    const halo = new THREE.Mesh(geometry(shape.w, shape.d, 0.22), haloMaterial);
-    halo.position.y = LAYER / 2;
+    const halo = new THREE.Mesh(block(w, high, d, 0.22), haloMaterial);
     halo.userData.halo = true;
     group.add(halo);
   }
-  group.position.set(shape.x + shape.w / 2 - PLATE / 2, shape.z * LAYER, shape.y + shape.d / 2 - PLATE / 2);
-  group.userData.restY = shape.z * LAYER;
+  group.position.set(shape.x + w / 2 - PLATE / 2, shape.z * UNIT_H, shape.y + d / 2 - PLATE / 2);
+  group.userData.restY = shape.z * UNIT_H;
   return group;
 }
 
@@ -687,10 +790,10 @@ export class BrickScene {
       const mesh = makeBrick(b, b.id === pickedId ? 'picked' : 'solid');
       mesh.userData.brickId = b.id;
       this.bricks.add(mesh);
-      top = Math.max(top, b.z + 1);
+      top = Math.max(top, topOf(b));
     }
     // Keep tall builds in view.
-    top = Math.max(top, this.landTop);
+    top = Math.max(top, this.landTop) / BRICK;
     this.targetY = Math.max(2, (top * LAYER) / 2);
     this.distance = Math.max(this.distance, 21 + top * 1.6);
     this.dirty = true;
@@ -704,7 +807,7 @@ export class BrickScene {
       const mesh = makeBrick(b, 'solid');
       mesh.userData.brickId = b.id;
       this.terrain.add(mesh);
-      this.landTop = Math.max(this.landTop, b.z + 1);
+      this.landTop = Math.max(this.landTop, topOf(b));
     }
     this.dirty = true;
   }
@@ -724,7 +827,7 @@ export class BrickScene {
       this.scenery.add(base);
       const place = (spots: [number, number][], props: Prop[]) =>
         spots.forEach(([x, y], i) => {
-          for (const [dx, dy, z, w, d, color] of props[i % props.length]) this.scenery.add(makeBrick({ x: x + dx, y: y + dy, z, w, d, color }, 'solid'));
+          for (const [dx, dy, z, w, d, color] of props[i % props.length]) this.scenery.add(makeBrick({ x: x + dx, y: y + dy, z: z * BRICK, w, d, color }, 'solid'));
         });
       place(FAR_SPOTS, look.tall);
       place(NEAR_SPOTS, look.low);
@@ -748,7 +851,7 @@ export class BrickScene {
   }
 
   private actorPlace(a: { x: number; y: number; layer: number }) {
-    return new THREE.Vector3(a.x + 0.5 - PLATE / 2, a.layer * LAYER + (a.layer > 0 ? STUD_H * 0.6 : STUD_H), a.y + 0.5 - PLATE / 2);
+    return new THREE.Vector3(a.x + 0.5 - PLATE / 2, a.layer * UNIT_H + (a.layer > 0 ? STUD_H * 0.6 : STUD_H), a.y + 0.5 - PLATE / 2);
   }
 
   /** Put the characters where they stand. A character that is walking keeps walking. */
@@ -838,7 +941,7 @@ export class BrickScene {
   /** Screen position of a spot on the plate; used by automated checks. */
   toScreen(x: number, y: number, layer: number): { x: number; y: number } {
     this.placeCamera();
-    const v = new THREE.Vector3(x - PLATE / 2, layer * LAYER, y - PLATE / 2).project(this.camera);
+    const v = new THREE.Vector3(x - PLATE / 2, layer * UNIT_H, y - PLATE / 2).project(this.camera);
     const r = this.canvas.getBoundingClientRect();
     return {
       x: r.left + ((v.x + 1) / 2) * r.width,
