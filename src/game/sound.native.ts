@@ -1,6 +1,7 @@
 /**
  * Sounds in the phone and tablet app. The browser makes them live (sound.ts); here the same
- * recipes are played from small WAV files rendered by tools/render-sounds.js.
+ * recipes are played from small WAV files rendered by tools/render-sounds.js. The music is real
+ * instrumental tracks, one .m4a for each part of the game.
  */
 import { type AudioPlayer, createAudioPlayer } from 'expo-audio';
 

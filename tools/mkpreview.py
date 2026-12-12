@@ -11,9 +11,12 @@ for i, f in enumerate(sorted(os.listdir(js_dir))):
 fonts = {}
 for root, _, files in os.walk(os.path.join(src, 'assets')):
     for f in files:
-        if f.endswith('.ttf'):
+        if f.endswith('.ttf') or f.endswith('.m4a'):
+            # Fonts and music are loaded by address: copy them and point the code at the copy.
+            kind, ext = ('fonts', '.ttf') if f.endswith('.ttf') else ('audio', '.m4a')
+            os.makedirs(os.path.join(out, kind), exist_ok=True)
             rel = '/' + os.path.relpath(os.path.join(root, f), src)
-            fonts[rel] = 'fonts/' + f.split('.')[0] + '.ttf'
+            fonts[rel] = kind + '/' + f.split('.')[0] + ext
             shutil.copy(os.path.join(root, f), os.path.join(out, fonts[rel]))
 for f, n in names.items():
     s = open(os.path.join(js_dir, f), encoding='utf8').read()
@@ -33,4 +36,4 @@ try { history.replaceState(null, '', '/'); } catch (e) { window.__NAV_FAIL = Str
 ''' + ''.join(f"document.write('<script src=\"' + window.__BASE + 'js/{names[s]}\"><\\/script>');\n" for s in scripts) + '</script>\n'
 html = html.replace('</body>', shim + '</body>')
 open(os.path.join(out, 'index.html'), 'w', encoding='utf8').write(html)
-print(len(names), 'js files,', len(fonts), 'fonts')
+print(len(names), 'js files,', len(fonts), 'fonts and sounds')

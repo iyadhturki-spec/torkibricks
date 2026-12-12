@@ -3,7 +3,9 @@
  * The click is modelled on two hard plastic parts snapping together: a sharp tick, then a
  * short hollow knock. Native builds will use the same recipe through expo-audio.
  */
-import { notesAt, TUNES, type TuneName } from './tunes';
+import { Asset } from 'expo-asset';
+
+import type { TuneName } from './tunes';
 
 type Ctx = AudioContext;
 let ctx: Ctx | null = null;
@@ -117,58 +119,40 @@ export const thud = () =>
 /* ---------- Background music ---------- */
 
 /**
- * Tunes made on the spot, like the other sounds. Every part of the game has its own (tunes.ts):
- * a broken chord, a quiet bass note and a melody, played on soft voices so it never feels busy.
+ * Real instrumental tracks, one for each part of the game (the same files the phone app plays).
+ * A track loops; changing part fades the old one out and starts the new one from its beginning.
  */
+const TUNE_FILES: Record<TuneName, number> = {
+  map: require('../../assets/sounds/music-map.m4a'),
+  play: require('../../assets/sounds/music-play.m4a'),
+  story: require('../../assets/sounds/music-story.m4a'),
+  mission: require('../../assets/sounds/music-mission.m4a'),
+  world: require('../../assets/sounds/music-world.m4a'),
+  rain: require('../../assets/sounds/music-rain.m4a'),
+};
+const MUSIC_VOLUME = 0.32;
 let tune: TuneName = 'map';
 let musicOn = false;
-let musicTimer: ReturnType<typeof setInterval> | null = null;
-let musicStep = 0;
-let musicAt = 0;
-let musicGain: GainNode | null = null;
+let player: HTMLAudioElement | null = null;
+let playing: TuneName | null = null;
 
-function musicNote(c: Ctx, out: GainNode, at: number, freq: number, length: number, gain: number, type: OscillatorType) {
-  const o = c.createOscillator();
-  o.type = type;
-  o.frequency.value = freq;
-  const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.linearRampToValueAtTime(gain, at + 0.03);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + length);
-  o.connect(g).connect(out);
-  o.start(at);
-  o.stop(at + length + 0.05);
+function fadeOut(old: HTMLAudioElement) {
+  let v = old.volume;
+  const step = setInterval(() => {
+    v -= 0.04;
+    if (v <= 0) {
+      clearInterval(step);
+      old.pause();
+      old.src = '';
+    } else old.volume = v;
+  }, 40);
 }
 
-function schedule() {
-  const c = ctx;
-  if (!c || !musicGain) return;
-  if (musicAt < c.currentTime) musicAt = c.currentTime + 0.05;
-  // Keep about a second of notes queued; the timer tops it up.
-  const now = TUNES[tune];
-  while (musicAt < c.currentTime + 0.9) {
-    for (const n of notesAt(now, musicStep)) musicNote(c, musicGain, musicAt, n.freq, n.length, n.gain, n.voice);
-    musicStep++;
-    musicAt += now.beat;
-  }
-}
-
-/** Change the tune: the old one fades out and the new one starts from its beginning. */
+/** Change the tune for another part of the game. */
 export function setTune(name: TuneName) {
   if (name === tune) return;
   tune = name;
-  musicStep = 0;
-  if (!ctx || !musicGain || !musicTimer) return;
-  // The notes already queued belong to the old tune: let them fade, and start the new one on a fresh line.
-  const old = musicGain;
-  old.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
-  setTimeout(() => old.disconnect(), 1500);
-  musicGain = ctx.createGain();
-  musicGain.gain.value = 0;
-  musicGain.connect(ctx.destination);
-  musicGain.gain.setTargetAtTime(0.05, ctx.currentTime + 0.25, 0.4);
-  musicAt = ctx.currentTime + 0.3;
-  schedule();
+  if (musicOn && player && !player.paused) resumeMusic();
 }
 
 /** Whether music is wanted. It only really starts after the first touch, as browsers require. */
@@ -180,25 +164,27 @@ export function setMusic(on: boolean) {
 export const isMusicOn = () => musicOn;
 
 export function pauseMusic() {
-  if (musicTimer) clearInterval(musicTimer);
-  musicTimer = null;
-  if (musicGain && ctx) musicGain.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
+  try {
+    player?.pause();
+  } catch {
+    // Music is a bonus.
+  }
 }
 
 /** Call from a touch or click. Does nothing when music is switched off or already playing. */
 export function resumeMusic() {
-  if (!musicOn || musicTimer) return;
-  const c = audio();
-  if (!c) return;
+  if (!musicOn || typeof Audio === 'undefined') return;
   try {
-    if (!musicGain) {
-      musicGain = c.createGain();
-      musicGain.gain.value = 0;
-      musicGain.connect(c.destination);
+    if (!player || playing !== tune) {
+      if (player) fadeOut(player);
+      // In the browser a sound file is already its own address; elsewhere it is looked up.
+      const file: unknown = TUNE_FILES[tune];
+      player = new Audio(typeof file === 'string' ? file : Asset.fromModule(file as number).uri);
+      player.loop = true;
+      player.volume = MUSIC_VOLUME;
+      playing = tune;
     }
-    musicGain.gain.setTargetAtTime(0.05, c.currentTime, 0.6);
-    schedule();
-    musicTimer = setInterval(schedule, 400);
+    if (player.paused) void player.play().catch(() => undefined);
   } catch {
     // Music is a bonus.
   }
