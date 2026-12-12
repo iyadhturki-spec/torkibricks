@@ -35,7 +35,11 @@ const WIN: Record<string, Brick[]> = {
   // Two bricks two studs from the middle are held by one brick four studs out.
   'mc-far': [b(9, 5, 4, 2, 2, 'yellow')],
   'mc-mixed': [b(9, 5, 4, 2, 2), b(7, 5, 4, 2, 2, 'blue', 'plate')],
+  'ev-wall': [b(0, 5, 0, 3, 1), b(3, 5, 0, 3, 1), b(0, 5, 3, 2, 1, 'blue'), b(2, 5, 3, 2, 1, 'blue'), b(4, 5, 3, 2, 1, 'blue')],
+  // A long foot, a tower at its end, and the arm on top.
+  'ev-crane': [b(0, 4, 0, 6, 2), b(4, 4, 3, 2, 2), b(4, 4, 6, 2, 2), b(4, 4, 9, 6, 2)],
 };
+WIN['ev-monument'] = [...WIN['pt-star'].map((k) => ({ ...k, id: `e${n++}` })), b(5, 5, 3, 2, 2, 'yellow'), b(5, 5, 6, 2, 2)];
 const recolour = (list: Brick[], i: number, color: Brick['color']) => list.map((k, at) => (at === i ? { ...k, color } : k));
 const NEAR: Record<string, Brick[]> = {
   // The yellow brick on the wrong side.
@@ -62,6 +66,12 @@ const NEAR: Record<string, Brick[]> = {
   'mc-far': [b(7, 5, 4, 2, 2, 'yellow')],
   // Level, but with three pieces.
   'mc-mixed': [b(8, 5, 4, 2, 2), b(8, 5, 7, 2, 2, 'blue', 'plate'), b(6, 5, 4, 2, 2, 'blue', 'plate')],
+  // Strong and long, but all one colour.
+  'ev-wall': WIN['ev-wall'].map((k) => ({ ...k, color: 'red' as const })),
+  // Without the long foot it reaches further past its feet, and tips.
+  'ev-crane': WIN['ev-crane'].slice(1).map((k) => ({ ...k, z: k.z - 3 })),
+  // The top brick off the middle.
+  'ev-monument': WIN['ev-monument'].map((k, i, all) => (i === all.length - 1 ? { ...k, x: k.x + 1 } : k)),
 };
 /** Write the steps: the cards (by their place in the model) in an order that works, and one that goes wrong at its last card. */
 const BUILDS = SCENARIOS.filter((s) => s.type !== 'steps');
@@ -96,7 +106,7 @@ describe("Torki's workshop", () => {
 
   it('has three levels of every type', () => {
     for (const type of SHOP_TYPES) expect(SCENARIOS.filter((s) => s.type === type).map((s) => s.level)).toEqual([1, 2, 3]);
-    expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(21);
+    expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(24);
   });
 
   it.each(BUILDS.map((s) => s.id))('%s: starts undone, has a winning build that can be built by hand, and a near miss that does not win', (id) => {
@@ -155,6 +165,8 @@ describe("Torki's workshop", () => {
     expect(getScenario('bg-three')!.check(NEAR['bg-three']).why).toBe('colours');
     expect(getScenario('st-wall')!.check(NEAR['st-wall']).why).toBe('weak');
     expect(getScenario('st-crane')!.check(NEAR['st-crane']).why).toBe('tips');
+    expect(getScenario('ev-wall')!.check(NEAR['ev-wall']).why).toBe('colours');
+    expect(getScenario('ev-crane')!.check(NEAR['ev-crane']).why).toBe('tips');
   });
 
   it('a wall is weak only where a joint is right above a joint', () => {
@@ -215,7 +227,7 @@ describe("Torki's workshop", () => {
 
   it('stars and the next thing to try', () => {
     expect([shopStars(0), shopStars(1), shopStars(5)]).toEqual([3, 2, 1]);
-    expect(suggested({})).toEqual(['bp-step', 'bg-tall', 'st-wall', 'pt-row', 'mm-four', 'mc-even', 'ws-tower']);
-    expect(suggested({ 'shop-bp-step': 3, 'shop-bg-tall': 2, 'shop-bg-wall': 3, 'shop-bg-three': 3 })).toEqual(['bp-gate', 'st-wall', 'pt-row', 'mm-four', 'mc-even', 'ws-tower']);
+    expect(suggested({})).toEqual(['bp-step', 'bg-tall', 'st-wall', 'pt-row', 'mm-four', 'mc-even', 'ws-tower', 'ev-wall']);
+    expect(suggested({ 'shop-bp-step': 3, 'shop-bg-tall': 2, 'shop-bg-wall': 3, 'shop-bg-three': 3 })).toEqual(['bp-gate', 'st-wall', 'pt-row', 'mm-four', 'mc-even', 'ws-tower', 'ev-wall']);
   });
 });

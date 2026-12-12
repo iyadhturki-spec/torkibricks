@@ -13,7 +13,7 @@ import { RELAYS } from '@/game/missions';
 import { SCENARIOS, SHOP_TYPES, suggested } from '@/game/workshop';
 import { useT } from '@/i18n';
 
-const TYPE_TONE = { blueprint: 'sky', budget: 'go', strong: 'stop', pattern: 'grape', memory: 'warn', machine: 'go', steps: 'sky' } as const;
+const TYPE_TONE = { blueprint: 'sky', budget: 'go', strong: 'stop', pattern: 'grape', memory: 'warn', machine: 'go', steps: 'sky', event: 'grape' } as const;
 
 /** Torki's workshop: harder challenges for skilled builders. Every one is open from the start; a tag shows a good one to try next. */
 export default function Workshop() {

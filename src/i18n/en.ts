@@ -535,7 +535,7 @@ export const en = {
     shop: {
       title: "Torki's workshop",
       card: 'Harder puzzles for master builders.',
-      body: 'Eight kinds of challenge, three levels each. Nothing is locked: start where you like.',
+      body: 'Nine kinds of challenge, three levels each, and missions of your own. Nothing is locked: start where you like.',
       types: {
         blueprint: { name: 'Blueprints', about: 'Three flat pictures show one build. Work out its shape.' },
         budget: { name: 'Smart builds', about: 'Reach the goal with very few pieces.' },
@@ -544,6 +544,7 @@ export const en = {
         memory: { name: 'Memory master', about: 'Look well, then build it without the picture.' },
         machine: { name: 'Machines', about: 'Make the see-saw level. Far from the middle, a piece pushes harder.' },
         steps: { name: 'Write the steps', about: 'Torki builds what you tell him. Put the pieces in the right order.' },
+        event: { name: 'Big events', about: 'The end of a chapter: several skills in one build.' },
         relay: { name: 'Relay rescues', about: 'The duck swims, the monkey climbs, Torki walks. Use what each friend can do.' },
       },
       levels: { l1: 'Builder', l2: 'Expert', l3: 'Master' },
@@ -600,6 +601,9 @@ export const en = {
       doneBody: 'You thought like a master builder.',
       nextOne: 'Next challenge',
       items: {
+        'ev-wall': { name: 'The fair wall', goal: 'Build a strong wall: 6 studs long, 2 bricks high, 2 colours, no joint above a joint, 6 pieces or fewer.' },
+        'ev-crane': { name: 'The tall crane', goal: 'Build a crane 4 bricks tall whose arm reaches 4 studs past its feet. It must not tip. 6 pieces or fewer.' },
+        'ev-monument': { name: 'The monument', goal: 'Build a monument that looks the same from all four sides: 24 studs or more, 3 bricks tall, 3 colours, 14 pieces or fewer.' },
         'mc-even': { name: 'One on each side', goal: 'A red brick sits on the left. Put bricks on the right until the see-saw is level.' },
         'mc-far': { name: 'One against two', goal: 'Two bricks sit near the middle. Make the see-saw level with just ONE brick.' },
         'mc-mixed': { name: 'Brick and plate', goal: 'A brick and a thin plate sit on the left. Make it level with 2 pieces.' },

@@ -112,7 +112,7 @@ export function isOpen(stars: Record<string, number>, levelId: string): boolean 
 
 /** Everything that can be won, with the skill it trains: island games, story scenes (planning) and brick pictures (eye and hand). */
 /** What each kind of workshop challenge trains. */
-const SHOP_SKILL: Record<ShopType, Skill> = { blueprint: 'spatial', budget: 'sequence', strong: 'sequence', pattern: 'discrimination', memory: 'memory', machine: 'maths', steps: 'sequence' };
+const SHOP_SKILL: Record<ShopType, Skill> = { blueprint: 'spatial', budget: 'sequence', strong: 'sequence', pattern: 'discrimination', memory: 'memory', machine: 'maths', steps: 'sequence', event: 'sequence' };
 export const SKILL_ITEMS: { id: string; skill: Skill }[] = [
   ...LEVELS.map((l) => ({ id: l.id, skill: SKILL_OF[l.kind] })),
   ...STORY.map((s) => ({ id: `story-${s.id}`, skill: 'sequence' as Skill })),

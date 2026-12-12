@@ -13,7 +13,7 @@ const RELAY = {
   'relay-three': { near: [b('a', 5, 5, 0, 4, 2)], win: [b('a', 5, 5, 0, 4, 2), b('d', 3, 1, 1, 1, 2)] },
 };
 const only = process.env.ONLY ? process.env.ONLY.split(',') : [...Object.keys(WIN), ...Object.keys(STEPS), ...Object.keys(RELAY)];
-const WHY = { 'bg-tall': true, 'bg-three': true, 'st-wall': true, 'st-long': true, 'st-crane': true, 'mc-even': true, 'mc-far': true, 'mc-mixed': true };
+const WHY = { 'bg-tall': true, 'bg-three': true, 'st-wall': true, 'st-long': true, 'st-crane': true, 'mc-even': true, 'mc-far': true, 'mc-mixed': true, 'ev-wall': true, 'ev-crane': true };
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });

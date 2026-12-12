@@ -11,8 +11,8 @@ import type { BrickColor } from '@/design/tokens';
 import { fills, matchedCount, matchesGoal } from './build3d';
 import { filled, towerHeight, wallLength, type Progress } from './quests';
 
-export type ShopType = 'blueprint' | 'budget' | 'strong' | 'pattern' | 'memory' | 'machine' | 'steps';
-export const SHOP_TYPES: ShopType[] = ['blueprint', 'budget', 'strong', 'pattern', 'memory', 'machine', 'steps'];
+export type ShopType = 'blueprint' | 'budget' | 'strong' | 'pattern' | 'memory' | 'machine' | 'steps' | 'event';
+export const SHOP_TYPES: ShopType[] = ['blueprint', 'budget', 'strong', 'pattern', 'memory', 'machine', 'steps', 'event'];
 export type ShopLevel = 1 | 2 | 3;
 /** A word for why a build is not there yet, shown kindly under the table. */
 export type Why = 'tooMany' | 'weak' | 'tips' | 'colours' | 'left' | 'right';
@@ -415,6 +415,56 @@ export const SCENARIOS: Scenario[] = [
     p(1, 1, 5, 2, 2, 'orange'),
     p(1, 1, 8, 2, 2, 'red', 'tile'),
   ]),
+
+  // Big events: the end of each chapter asks for several skills in one build.
+  {
+    // A strong wall, in two colours, with few pieces.
+    id: 'ev-wall',
+    type: 'event',
+    level: 1,
+    kinds: BRICKS_ONLY,
+    colors: BASIC,
+    sizes: [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+    ],
+    limit: 6,
+    check: (b) => {
+      const long = wallLength(b, 2);
+      return upTo(long, 6, b.length > 6 ? 'tooMany' : weakJoints(b) > 0 ? 'weak' : long >= 6 && new Set(b.map((k) => k.color)).size < 2 ? 'colours' : undefined);
+    },
+  },
+  {
+    // A crane that is tall, reaches out, and stands.
+    id: 'ev-crane',
+    type: 'event',
+    level: 2,
+    kinds: ['brick', 'plate'],
+    colors: BASIC,
+    sizes: SMALL.concat([[2, 6]]),
+    limit: 6,
+    check: (b) => {
+      const { reach, steady } = balance(b);
+      return upTo(Math.min(reach, 4) + Math.min(towerHeight(b), 4), 8, b.length > 6 ? 'tooMany' : !steady ? 'tips' : undefined);
+    },
+  },
+  {
+    // A monument: the same from all four sides, three bricks tall, three colours.
+    id: 'ev-monument',
+    type: 'event',
+    level: 3,
+    kinds: ['brick', 'plate', 'round'],
+    colors: BASIC,
+    sizes: SMALL,
+    limit: 14,
+    check: (b) => {
+      const { matched, total, colours } = fourWay(b);
+      const whole = total >= 24 && matched === total && towerHeight(b) >= 3;
+      const why: Why | undefined = b.length > 14 ? 'tooMany' : whole && colours < 3 ? 'colours' : undefined;
+      return { now: Math.min(matched, 24) + Math.min(towerHeight(b), 3), goal: 27, done: whole && !why, ...(why ? { why } : {}) };
+    },
+  },
 ];
 
 export const getScenario = (id: string) => SCENARIOS.find((s) => s.id === id);
