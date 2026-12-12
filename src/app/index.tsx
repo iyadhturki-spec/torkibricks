@@ -237,6 +237,7 @@ export default function IslandMap() {
         {(
           [
             ['go', '/world', 'map-free', 'game.world.title', 'game.world.card', 'house'],
+            ['grape', '/workshop', 'map-workshop', 'game.shop.title', 'game.shop.card', 'pyramid'],
             ['stop', '/pictures', 'map-rain', 'game.rain.title', 'game.rain.body', 'stairs'],
           ] as const
         ).map(([toneName, href, testID, title, body, picture]) => (

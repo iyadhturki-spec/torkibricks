@@ -52,7 +52,7 @@ export interface Quest {
 }
 
 /** Every bit of space a piece fills, as "x,y,z" (z in plates) with its colour. */
-function filled(bricks: Brick[]): Map<string, BrickColor> {
+export function filled(bricks: Brick[]): Map<string, BrickColor> {
   const out = new Map<string, BrickColor>();
   for (const b of bricks) for (const f of fills(b)) for (let z = f.from; z < f.to; z++) out.set(`${f.x},${f.y},${z}`, b.color);
   return out;

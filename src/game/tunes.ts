@@ -50,7 +50,7 @@ export function notesAt(tune: Tune, step: number): TuneNote[] {
 
 /** Which tune belongs to a screen. */
 export function tuneFor(path: string): TuneName {
-  if (path.startsWith('/mission')) return 'mission';
+  if (path.startsWith('/mission') || path.startsWith('/workshop')) return 'mission';
   if (path.startsWith('/story')) return 'story';
   if (path.startsWith('/world') || path.startsWith('/quest')) return 'world';
   if (path.startsWith('/picture') || path.startsWith('/rain')) return 'rain';
