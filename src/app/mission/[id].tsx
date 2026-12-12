@@ -4,6 +4,8 @@ import { View } from 'react-native';
 
 import type { Brick } from '@/domain/challenges';
 import { Brickling, Button, Chunky, color, IconButton, Screen, space, Torki, Txt } from '@/design';
+import { storage } from '@/data/storage';
+import { MINE_KEY, mineIndex, readMine, toMission } from '@/game/editor';
 import { begin, chaserAt, getMission, missionAfter, missionStars, step, type Mission } from '@/game/missions';
 import { useGame } from '@/game/progress';
 import { cheer, click, nope, splash, thud } from '@/game/sound';
@@ -15,8 +17,19 @@ import { useT } from '@/i18n';
 
 export default function MissionRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const mission = getMission(String(id));
+  const slot = mineIndex(String(id));
+  // A child's own mission is read from the device; the others are part of the game.
+  const [mine, setMine] = useState<Mission | null | undefined>(slot < 0 ? null : undefined);
+  useEffect(() => {
+    if (slot < 0) return;
+    void storage.get(MINE_KEY).then((text) => {
+      const kept = readMine(text)[slot];
+      setMine(kept ? toMission(kept.draft, String(id)) : null);
+    });
+  }, [slot, id]);
+  const mission = slot < 0 ? getMission(String(id)) : mine;
   const [round, setRound] = useState(0);
+  if (mission === undefined) return <Screen>{null}</Screen>;
   if (!mission) {
     return (
       <Screen>
@@ -35,6 +48,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
   const win = useGame((s) => s.win);
   const best = useGame((s) => s.bestMs[`mission-${mission.id}`]);
   const loose = mission.loose?.length ?? 0;
+  const own = mineIndex(mission.id);
   const [built, setBuilt] = useState<Brick[]>(mission.loose ?? []);
   const [run, setRun] = useState(() => begin(mission));
   const [phase, setPhase] = useState<Phase>(mission.auto ? 'count' : 'plan');
@@ -93,7 +107,14 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
         live.current.ms = total;
         setMs(total);
         setStars(got);
-        win(`mission-${mission.id}`, got, total);
+        if (own < 0) win(`mission-${mission.id}`, got, total);
+        else {
+          // Won by its maker: now it is proven that it can be done.
+          void storage.get(MINE_KEY).then((text) => {
+            const list = readMine(text);
+            if (list[own] && !list[own].proven) void storage.set(MINE_KEY, JSON.stringify(list.map((m, i) => (i === own ? { ...m, proven: true } : m))));
+          });
+        }
         setTimeout(() => setPhase('won'), 1100);
         clearInterval(beat);
         clearInterval(watch);
@@ -109,7 +130,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
       clearInterval(beat);
       clearInterval(watch);
     };
-  }, [phase, mission, win, loose]);
+  }, [phase, mission, win, loose, own]);
 
   const actors = useMemo(() => {
     const on = (s: { x: number; y: number }) => ({ ...s, layer: heightAt(mission.land, s.x, s.y) });
@@ -139,7 +160,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <IconButton icon="close" label={t('common.close')} onPress={leave} testID="mission-close" />
           <Txt variant="heading" style={{ flex: 1 }} numberOfLines={1}>
-            {t(`game.mission.names.${mission.id}`)}
+            {own < 0 ? t(`game.mission.names.${mission.id}`) : t('game.shop.mine.name', { n: own + 1 })}
           </Txt>
           <Txt variant="heading" tint={mission.gold && ms > mission.gold * 1000 ? color.inkSoft : color.go} testID="mission-clock">
             {clock(ms)}
@@ -177,7 +198,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
           <Torki size={64} pose={phase === 'bumped' ? 'listen' : 'point'} />
           <View style={{ flex: 1, minWidth: 180 }}>
             <Txt variant="bodyBold" testID="mission-goal">
-              {phase === 'bumped' ? t('game.mission.oops') : t(`game.mission.goals.${mission.id}`)}
+              {phase === 'bumped' ? t('game.mission.oops') : own < 0 ? t(`game.mission.goals.${mission.id}`) : t('game.shop.mine.goal')}
             </Txt>
             <Txt variant="small" tint={color.inkSoft}>
               {t('game.mission.star.lead')} {rules}

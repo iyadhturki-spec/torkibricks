@@ -1,10 +1,14 @@
-import { router, type Href } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { Chunky, color, Header, Screen, space, Torki, Txt } from '@/design';
+import { storage } from '@/data/storage';
+
+import { Chunky, color, Header, IconButton, Screen, space, Torki, Txt } from '@/design';
 import { tone } from '@/design/tokens';
 import { useGame } from '@/game/progress';
 import { Stars } from '@/game/ui/Stars';
+import { MINE_KEY, MINE_ROOM, readMine, type Mine } from '@/game/editor';
 import { RELAYS } from '@/game/missions';
 import { SCENARIOS, SHOP_TYPES, suggested } from '@/game/workshop';
 import { useT } from '@/i18n';
@@ -16,6 +20,18 @@ export default function Workshop() {
   const { t } = useT();
   const stars = useGame((s) => s.stars);
   const next = suggested(stars);
+  const [mine, setMine] = useState<Mine[]>([]);
+  // Read again whenever the child comes back: a mission may have been made, or proven by winning it.
+  useFocusEffect(
+    useCallback(() => {
+      void storage.get(MINE_KEY).then((text) => setMine(readMine(text)));
+    }, []),
+  );
+  const remove = (i: number) => {
+    const left = mine.filter((_, k) => k !== i);
+    setMine(left);
+    void storage.set(MINE_KEY, JSON.stringify(left));
+  };
 
   return (
     <Screen header={<Header title={t('game.shop.title') as string} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}>
@@ -103,6 +119,47 @@ export default function Workshop() {
               </Chunky>
             );
           })}
+        </View>
+      </View>
+      <View style={{ gap: space.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <View style={{ width: 14, height: 28, borderRadius: 7, backgroundColor: tone.ink.face }} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="title" accessibilityRole="header">
+              {t('game.shop.mine.title')}
+            </Txt>
+            <Txt variant="small" tint={color.inkSoft}>
+              {t('game.shop.mine.about')}
+            </Txt>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+          {mine.map((m, i) => (
+            <Chunky
+              key={i}
+              tone="card"
+              depth="lg"
+              round="xl"
+              onPress={() => router.push(`/mission/mine-${i}` as Href)}
+              testID={`shop-mine-${i}`}
+              style={{ flexGrow: 1, flexBasis: 200 }}
+              faceStyle={{ padding: space.md, gap: 2, minHeight: 104, flexDirection: 'row', alignItems: 'center' }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Txt variant="bodyBold">{t('game.shop.mine.name', { n: i + 1 })}</Txt>
+                <Txt variant="label" tint={m.proven ? color.go : color.inkSoft} testID={m.proven ? `shop-mine-${i}-proven` : `shop-mine-${i}-unproven`}>
+                  {t(m.proven ? 'game.shop.mine.proven' : 'game.shop.mine.unproven')}
+                </Txt>
+              </View>
+              <IconButton icon="trash" label={t('game.shop.mine.remove', { n: i + 1 })} onPress={() => remove(i)} testID={`shop-mine-${i}-remove`} />
+            </Chunky>
+          ))}
+          {mine.length < MINE_ROOM ? (
+            <Chunky tone="ink" depth="lg" round="xl" onPress={() => router.push('/workshop/make' as Href)} testID="shop-make" style={{ flexGrow: 1, flexBasis: 200 }} faceStyle={{ padding: space.md, minHeight: 104, justifyContent: 'center' }}>
+              <Txt variant="bodyBold" tint={color.white}>
+                + {t('game.shop.mine.make')}
+              </Txt>
+            </Chunky>
+          ) : null}
         </View>
       </View>
     </Screen>
