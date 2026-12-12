@@ -8,6 +8,7 @@ import { useT } from '@/i18n';
 
 import { holds, isFree, landing, PLATE, replaced, turned, type Piece } from '../build3d';
 import { KIND_SIZES } from '../catalogue';
+import { joined, MODEL_MAX, stamp, toModel } from '../shelf';
 import { click, nope, unclick } from '../sound';
 import { BrickScene, type Pointed } from '../three/scene';
 import type { Builder3DProps } from './Builder3D.types';
@@ -26,7 +27,7 @@ function Arrow({ turn }: { turn: number }) {
 }
 
 /** The 3D building table with its controls: choose a piece, turn it, tap where it goes. */
-export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, limit, kinds, size = PLATE, night, photo, ground, extras }: Builder3DProps) {
+export function Builder3D({ colors, sizes, initial, onChange, locked, height = 380, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, limit, kinds, size = PLATE, night, photo, ground, extras, shelf }: Builder3DProps) {
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<BrickScene | null>(null);
@@ -36,6 +37,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   const [mode, setMode] = useState<string>(sizes.length > 0 ? 'add' : 'move');
   const extra = extras?.find((e) => e.id === mode);
   const [option, setOption] = useState<Record<string, string>>({});
+  const [model, setModel] = useState(0);
   const canAdd = sizes.length > 0;
   const started = useRef((initial ?? []).length);
   const [piece, setPiece] = useState<Piece>({ color: colors[0], w: sizes[0]?.[1] ?? 2, d: sizes[0]?.[0] ?? 2 });
@@ -48,8 +50,9 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   // The scene's event handlers must always see the latest state.
   const land = fixed ?? NO_LAND;
   const chosen = extra ? (option[extra.id] ?? extra.options?.[0]?.id) : undefined;
-  const live = useRef({ bricks, mode, piece, picked, locked, land, blocked, limit, extra, chosen });
-  live.current = { bricks, mode, piece, picked, locked, land, blocked, limit, extra, chosen };
+  const stampModel = mode === 'shelf' ? shelf?.models[model] : undefined;
+  const live = useRef({ bricks, mode, piece, picked, locked, land, blocked, limit, extra, chosen, stampModel });
+  live.current = { bricks, mode, piece, picked, locked, land, blocked, limit, extra, chosen, stampModel };
   /** A brick may not land on a character: not on his feet, not on his head. */
   const clear = useCallback((spot: Omit<Brick, 'id'>, ignoreId?: string) => {
     // A character needs his own cell free, two bricks high.
@@ -121,7 +124,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
       },
       onHover: (hit: Pointed | null) => {
         const s = live.current;
-        if (s.locked || !hit || s.extra) return scene.setGhost(null);
+        if (s.locked || !hit || s.extra || s.mode === 'shelf') return scene.setGhost(null);
         if (s.mode === 'add') return scene.setGhost(landing([...s.land, ...s.bricks], s.piece, hit, undefined, size));
         const b = s.bricks.find((x) => x.id === s.picked);
         scene.setGhost(b && hit.brickId !== b.id ? landing([...s.land, ...s.bricks], b, hit, b.id, size) : null);
@@ -133,6 +136,19 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         if (s.extra) return s.extra.onSpot({ x: Math.max(0, Math.min(size - 1, Math.floor(tapped.x))), y: Math.max(0, Math.min(size - 1, Math.floor(tapped.y))) }, s.chosen);
         // Land is something to build on, never something to pick up.
         const hit = isLand(tapped.brickId) ? { ...tapped, brickId: undefined } : tapped;
+        if (s.mode === 'shelf') {
+          if (!s.stampModel) return;
+          const base = newId();
+          const put = stamp([...s.land, ...s.bricks], s.stampModel, hit, size, (i) => `${base}-${i}`);
+          // Not on a friend, and only where it grips.
+          const free = put && !put.some((p) => (s.blocked ?? []).some((c) => c.x >= p.x && c.x < p.x + p.w && c.y >= p.y && c.y < p.y + p.d && p.z < c.layer + 2 * BRICK && p.z + heightOf(p) > c.layer));
+          if (!put || !free) {
+            nope();
+            return setNote('noRoom');
+          }
+          commit([...s.bricks, ...put], null);
+          return;
+        }
         if (s.mode === 'add') {
           if (s.limit !== undefined && s.bricks.length - started.current >= s.limit) {
             nope();
@@ -316,7 +332,16 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
   };
   const swatch = colors.length > 12 ? 40 : 52;
   const sameSize = (s: [number, number]) => Math.min(piece.w, piece.d) === s[0] && Math.max(piece.w, piece.d) === s[1];
-  const hint = note === 'smooth' ? t('game.b3d.smooth') : note === 'limit' ? t('game.b3d.limit') : note === 'busy' ? t('game.b3d.busy') : note === 'stuck' ? t('game.b3d.stuck') : extra ? extra.hint : mode === 'add' ? t('game.b3d.addHint') : pickedBrick ? t('game.b3d.moveHint2') : t('game.b3d.moveHint');
+  const group = shelf && pickedBrick ? joined(bricks, pickedBrick.id) : [];
+  const keep = () => {
+    if (!shelf || group.length === 0) return;
+    if (shelf.models.length >= shelf.room) return setNote('shelfFull');
+    if (group.length > MODEL_MAX) return setNote('tooBig');
+    shelf.onSave(toModel(group));
+    click();
+    setNote('kept');
+  };
+  const hint = note === 'noRoom' ? t('game.b3d.noRoom') : note === 'shelfFull' ? t('game.b3d.shelfFull') : note === 'tooBig' ? t('game.b3d.tooBig') : note === 'kept' ? t('game.b3d.kept') : mode === 'shelf' && !note ? t(shelf && shelf.models.length > 0 ? 'game.b3d.shelfHint' : 'game.b3d.shelfEmpty') : note === 'smooth' ? t('game.b3d.smooth') : note === 'limit' ? t('game.b3d.limit') : note === 'busy' ? t('game.b3d.busy') : note === 'stuck' ? t('game.b3d.stuck') : extra ? extra.hint : mode === 'add' ? t('game.b3d.addHint') : pickedBrick ? t('game.b3d.moveHint2') : t('game.b3d.moveHint');
 
   return (
     <View style={{ gap: space.md }}>
@@ -395,7 +420,7 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         ) : null}
       </View>
 
-      <Txt variant="label" center tint={note ? color.stopDeep : color.inkSoft} testID="b3d-hint">
+      <Txt variant="label" center tint={note === 'kept' ? color.goDeep : note ? color.stopDeep : color.inkSoft} testID="b3d-hint">
         {hint}
       </Txt>
 
@@ -405,11 +430,25 @@ export function Builder3D({ colors, sizes, initial, onChange, locked, height = 3
         {(extras ?? []).map((e) => (
           <Button key={e.id} label={e.label} tone={mode === e.id ? 'ink' : 'card'} onPress={() => { setMode(e.id); setNote(null); }} testID={`b3d-extra-${e.id}`} />
         ))}
+        {shelf ? <Button label={t('game.b3d.shelf')} tone={mode === 'shelf' ? 'ink' : 'card'} onPress={() => { setMode('shelf'); setNote(null); setPicked(null); }} testID="b3d-shelf" /> : null}
+        {shelf && pickedBrick && mode === 'move' ? <Button label={t('game.b3d.keep')} icon="star" tone="warn" onPress={keep} testID="b3d-keep" /> : null}
         <Button label={t('game.b3d.turn')} icon="swap" tone="card" onPress={turnPiece} testID="b3d-turn" />
         <Button label={t('game.b3d.remove')} icon="trash" tone="card" disabled={!pickedBrick} onPress={remove} testID="b3d-remove" />
         <Button label={t('common.undo')} icon="undo" tone="card" disabled={past.length === 0} onPress={undo} testID="b3d-undo" />
       </View>
 
+      {mode === 'shelf' && shelf && shelf.models.length > 0 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', direction: 'ltr' }}>
+          {shelf.models.map((m, i) => (
+            <Chunky key={i} tone={model === i ? 'warn' : 'card'} onPress={() => setModel(i)} accessibilityRole="radio" accessibilityState={{ selected: model === i }} accessibilityLabel={`${t('game.b3d.shelf')} ${i + 1}`} testID={`b3d-model-${i}`} faceStyle={{ padding: 6, width: 92, height: 84, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 80 }}>
+                <BrickView items={m.map((brick, n) => ({ brick: { ...brick, id: `m${n}` }, isNew: false }))} dimOld={false} height={68} />
+              </View>
+            </Chunky>
+          ))}
+          <IconButton icon="trash" label={t('game.b3d.removeModel')} onPress={() => { shelf.onRemove(model); setModel(0); }} testID="b3d-model-remove" />
+        </View>
+      ) : null}
       {extra?.options ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' }}>
           {extra.options.map((o) => (

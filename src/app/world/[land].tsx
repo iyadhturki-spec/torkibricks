@@ -7,6 +7,7 @@ import { fromLayers, type Brick } from '@/domain/challenges';
 import { brick as brickColors, Button, color, Header, Screen, space, Txt } from '@/design';
 import { brushCells, brushed, BRUSHES, gather, GROUND_COLOR, groundLand, groundPaint, groundWater, NO_GROUND, type Brush, type Ground } from '@/game/ground';
 import { useGame } from '@/game/progress';
+import { SHELF_ROOM, type Model } from '@/game/shelf';
 import { KINDS } from '@/game/catalogue';
 import { ALL_COLORS, ALL_SIZES, carryOver, friendStarts, getLand, wander, worldFriends, type WorldLand } from '@/game/quests';
 import { floorOf, heightAt, type Node } from '@/game/story';
@@ -52,6 +53,18 @@ function World({ land }: { land: WorldLand }) {
   const [places, setPlaces] = useState<Node[]>([]);
   const [ground, setGround] = useState<Ground>(NO_GROUND);
   const [night, setNight] = useState(false);
+  // One shelf for all six worlds, so a model built in one can be stamped in another.
+  const [models, setModels] = useState<Model[]>([]);
+  useEffect(() => {
+    storage
+      .get('shelf.v1')
+      .then((raw) => setModels(raw ? (JSON.parse(raw) as Model[]) : []))
+      .catch(() => undefined);
+  }, []);
+  const shelve = (next: Model[]) => {
+    setModels(next);
+    void storage.set('shelf.v1', JSON.stringify(next));
+  };
   const built = useRef<Brick[]>([]);
 
   // The land as it is now: its own ground plus what the child raised, painted or flooded.
@@ -166,6 +179,7 @@ function World({ land }: { land: WorldLand }) {
           night={night}
           photo={`my-${land.id}.png`}
           extras={extras}
+          shelf={{ models, room: SHELF_ROOM, onSave: (m) => shelve([...models, m]), onRemove: (i) => shelve(models.filter((_, k) => k !== i)) }}
           actors={actors}
           blocked={actors}
           height={460}
