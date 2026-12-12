@@ -28,6 +28,7 @@ export default function Skills() {
       </View>
 
       <Button label={t('game.report.open')} icon="chart" size="lg" stretch onPress={() => router.push('/report' as Href)} testID="skills-report" />
+      <Button label={t('game.share.title')} tone="card" size="lg" stretch onPress={() => router.push('/share' as Href)} testID="skills-share" />
 
       {skillSummary(stars).map(({ skill, won, total }) => {
         const kinds = CHOICE_KINDS.filter((k) => SKILL_OF[k] === skill);
