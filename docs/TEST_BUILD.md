@@ -1,36 +1,44 @@
 # How to get the app onto an Android phone or tablet
 
-This makes a test version of TorkiBricks (an `.apk` file) that you install by tapping a link.
-It is not the store version yet. You do this once; later builds are one click.
+The test version of TorkiBricks is one file, `TorkiBricks-test.apk`. No Expo account is needed for it.
+It is not the store version.
 
-## One-time setup (about 10 minutes)
+## Install it
 
-1. Make a free account at https://expo.dev.
-2. On expo.dev open **Account settings > Access tokens**, press **Create token**, and copy it.
-3. On GitHub open the repository **torkibricks > Settings > Secrets and variables > Actions**,
-   press **New repository secret**, name it `EXPO_TOKEN`, paste the token, save.
-
-## Every time you want a new test app
-
-1. On GitHub open **Actions > Android test build > Run workflow**.
-2. Wait about 15 to 25 minutes. On https://expo.dev open **Projects > torkibricks > Builds**.
-3. Open the finished build on the phone or tablet and press **Install**. Android will ask you to
-   allow installing from the browser the first time.
+1. Open the file on the phone (from the project's Library in Claude, or send it to yourself).
+2. Android asks to allow installing from this app: allow it once, then press **Install**.
+   If Play Protect warns that it does not know the app, choose **More details > Install anyway**.
+3. Open TorkiBricks. A newer test file installs over the old one and keeps the stars.
 
 ## What to check on the device
 
-- The map opens and Turki is there.
-- An island game: tap answers, hear the click, press "Hear it".
-- A copy game or a story place: the 3D table appears, you can add, drag and turn bricks.
-- Music plays and stops with the switch under "For grown-ups".
-- Close the app and open it again: stars are still there.
+- The map opens and Torki is there.
+- Rescue missions, a story place, or the workshop: the 3D table appears, you can add, drag and turn bricks.
+- The page still scrolls when you drag beside or under the table.
+- A world: paint the ground, call the friends, keep a build on the shelf.
+- Music plays, stops with the music button, and rests when you leave the app.
+- Close the app and open it again: stars and builds are still there.
 
 Write down anything that looks wrong or feels slow, with the name of the device.
 
 ## What has and has not been checked
 
-Checked on the build computer: the Android app bundles without errors, with the 3D table, sounds,
-music and voice included. Not checked: running on a real device. The first run on a phone is the
-real test, and the saved-progress storage (an encrypted database) has never run on a device yet.
+- On an Android 13 emulator: the app installs, opens, starts its storage and music, and the first screen and a
+  building screen look right. The 3D table could not be tried there: that emulator has no hardware help, and
+  Android's web view (which draws the table) stops before any page, even an empty one, can run.
+- In a phone-sized Chrome: the packed 3D table takes taps, drags, marks and shelf models (`tools/phonetable.js`).
+- Not checked: the 3D table inside the app on a real device, speed, sound quality, closing and reopening.
+
+## For whoever builds it (Claude or a developer)
+
+- Needs Java 17, Android SDK (platform 37, build tools 37, NDK 27.1.12297006, CMake 3.22.1).
+- `npx expo prebuild -p android --clean`, then `./gradlew assembleRelease` in `android/`, with
+  `-PreactNativeArchitectures=arm64-v8a,armeabi-v7a`. The file is in `android/app/build/outputs/apk/release/`.
+- Where `repo.reactnative.dev` is blocked, put Google's mirror of Maven Central first
+  (`https://maven-central.storage-download.googleapis.com/maven2`) in a Gradle init script.
+- It is signed with the standard test key. The Google Play version needs its own key, so testers will have to
+  remove the test app before installing the store version.
+- An Expo account (EAS, `.github/workflows/android-test-build.yml`) is only needed later, for store builds
+  made on Expo's computers.
 
 iPhone and iPad need a paid Apple developer account first, so they come after Android works.

@@ -59,6 +59,6 @@ test, publish the preview, push, and write two plain sentences for the owner abo
 
 ## Not done yet
 A first run on a real Android device (see docs/TEST_BUILD.md; the 3D table runs in a web view through
-`src/game/ui/Builder3DDom.tsx`), iPhone and iPad builds, store listing, real purchases, spoken audio
+`src/game/ui/Table3DDom.tsx`), iPhone and iPad builds, store listing, real purchases, spoken audio
 recorded by a person (today the device voice reads the questions), a photo check of real builds (only
 if it can stay on the device), more story scenes, more real-brick models.

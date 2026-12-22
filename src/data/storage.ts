@@ -26,19 +26,40 @@ async function databaseKey(): Promise<string> {
   return key;
 }
 
-async function open(): Promise<SQLite.SQLiteDatabase> {
+async function openWith(key: string): Promise<SQLite.SQLiteDatabase> {
   const db = await SQLite.openDatabaseAsync(DB_NAME);
+  try {
+    // The key is hex we generated ourselves, so it is safe to inline: PRAGMA cannot bind values.
+    await db.execAsync(`PRAGMA key = "x'${key}'";`);
+    await db.execAsync(
+      'PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);',
+    );
+    return db;
+  } catch (error) {
+    await db.closeAsync().catch(() => undefined);
+    throw error;
+  }
+}
+
+async function open(): Promise<SQLite.SQLiteDatabase> {
   const key = await databaseKey();
-  // The key is hex we generated ourselves, so it is safe to inline: PRAGMA cannot bind values.
-  await db.execAsync(`PRAGMA key = "x'${key}'";`);
-  await db.execAsync(
-    'PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);',
-  );
-  return db;
+  try {
+    return await openWith(key);
+  } catch (error) {
+    // The file was locked with a key this device no longer has (for example, copied over from an
+    // old phone). Nobody can read it any more, so start a new one instead of never saving again.
+    if (!/not a database/i.test(String(error))) throw error;
+    await SQLite.deleteDatabaseAsync(DB_NAME);
+    return openWith(key);
+  }
 }
 
 function database(): Promise<SQLite.SQLiteDatabase> {
-  dbPromise ??= open();
+  dbPromise ??= open().catch((error: unknown) => {
+    // Try again next time instead of failing for as long as the app is open.
+    dbPromise = null;
+    throw error;
+  });
   return dbPromise;
 }
 
