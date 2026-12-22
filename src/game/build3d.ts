@@ -6,7 +6,7 @@
  * x and y. Heights are counted in plates: z is the bottom of the piece, a plate or tile is 1 tall,
  * a brick 3, a wall panel 6, a door 9 (see heightOf).
  */
-import { hasStuds, heightOf, topOf, type Brick, type PieceKind } from '@/domain/challenges';
+import { BRICK, hasStuds, heightOf, topOf, type Brick, type PieceKind } from '@/domain/challenges';
 import type { BrickColor } from '@/design/tokens';
 
 /** The table for lessons, story scenes and missions is 12 studs each way. */
@@ -235,3 +235,20 @@ export function piecesOf(goal: Shape[]): { colors: BrickColor[]; sizes: [number,
 }
 
 export { hasStuds, heightOf, topOf };
+
+/** Land that belongs to a scene: something to build on, never something to pick up. */
+export const isLand = (id?: string) => Boolean(id && id.startsWith('land:'));
+
+type Stand = { x: number; y: number; layer: number };
+/** Would this piece touch a character? He needs his own cell free, two bricks high. */
+export function onFriend(spot: Omit<Brick, 'id'>, stands: Stand[] = []): boolean {
+  return stands.some(
+    (c) => c.x >= spot.x && c.x < spot.x + spot.w && c.y >= spot.y && c.y < spot.y + spot.d && spot.z < c.layer + 2 * BRICK && spot.z + heightOf(spot) > c.layer,
+  );
+}
+
+/** Why a piece cannot rest here: a character is in the way, or there are no studs to grip. Null when it can. */
+export function whyNot(world: Brick[], spot: Omit<Brick, 'id'>, stands?: Stand[], ignoreId?: string): 'busy' | 'smooth' | null {
+  if (onFriend(spot, stands)) return 'busy';
+  return holds(world, spot, ignoreId) ? null : 'smooth';
+}
