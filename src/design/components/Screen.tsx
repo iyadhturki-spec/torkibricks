@@ -6,6 +6,7 @@ import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 import { useT } from '@/i18n';
 
 import { color, MAX_WIDTH, space } from '../tokens';
+import { SameLayout } from './SameLayout';
 
 /** The baseplate: a quiet grid of studs behind every screen. */
 function Baseplate() {
@@ -41,24 +42,26 @@ export function Screen({ children, scroll = true, footer, header, contentStyle, 
     <View style={[styles.inner, contentStyle]}>{children}</View>
   );
   return (
-    <View style={[styles.root, { direction: rtl ? 'rtl' : 'ltr' }]}>
-      {!plain && <Baseplate />}
-      <SafeAreaView style={styles.safe}>
-        {header ? <View style={styles.bar}>{header}</View> : null}
-        {scroll ? (
-          <ScrollView
-            style={styles.flex}
-            contentContainerStyle={styles.scroll}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}>
-            {inner}
-          </ScrollView>
-        ) : (
-          <View style={[styles.flex, styles.fixed]}>{inner}</View>
-        )}
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
-      </SafeAreaView>
-    </View>
+    <SameLayout>
+      <View style={[styles.root, { direction: rtl ? 'rtl' : 'ltr' }]}>
+        {!plain && <Baseplate />}
+        <SafeAreaView style={styles.safe}>
+          {header ? <View style={styles.bar}>{header}</View> : null}
+          {scroll ? (
+            <ScrollView
+              style={styles.flex}
+              contentContainerStyle={styles.scroll}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}>
+              {inner}
+            </ScrollView>
+          ) : (
+            <View style={[styles.flex, styles.fixed]}>{inner}</View>
+          )}
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
+        </SafeAreaView>
+      </View>
+    </SameLayout>
   );
 }
 

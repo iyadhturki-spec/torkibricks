@@ -50,7 +50,7 @@ export default function IslandMap() {
           {roomy ? <Brickling tint="red" size={32} mood="calm" /> : null}
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Txt variant="heading" numberOfLines={1}>
+          <Txt variant="heading" numberOfLines={1} adjustsFontSizeToFit>
             {t('app.name')}
           </Txt>
           <Txt variant="small" tint={streak > 1 ? color.go : color.inkSoft} numberOfLines={1} testID="map-streak">

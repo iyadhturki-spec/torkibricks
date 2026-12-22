@@ -8,7 +8,7 @@
     "scheme": "torkibricks",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "supportsTablet": true,
       "bundleIdentifier": "app.torki.bricks"
     },
@@ -41,7 +41,7 @@
         {
           "backgroundColor": "#FFF7E8",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 200
         }
       ],
       [
