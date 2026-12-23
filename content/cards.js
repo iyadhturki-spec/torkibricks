@@ -1,12 +1,12 @@
-// Makes the printable build cards, one A4 PDF per language: node content/cards.js <folder>
-// Two pages a build (what you need, then the steps), then the four blueprint puzzles and their answers.
+// Makes the printable build cards, one A4 PDF per language: node content/cards.js <folder> [set, 1 or 2]
+// Two pages a build (what you need, then the steps), then the blueprint puzzles and, from set two, "What changed?", with answers.
 const fs = require('fs');
 const path = require('path');
 const { openFilm } = require('./serve');
 
 const T = {
-  en: { dir: 'ltr', title: 'Build cards', need: 'You need', pieces: 'pieces', steps: 'Steps', trains: 'What it trains', limit: '20-brick challenge', puzzles: 'Blueprint puzzles', puzzlesHow: 'Each row is one build, seen from the front, from the right and from above. Build it, then check the next page.', answers: 'Answers', answersHow: 'Your build may be different and still match all three pictures. That counts too.', note: 'Works with any building bricks. If you do not have a piece, use another colour or two smaller ones.', copy: 'Free to print and share for home, school and clinic use.' },
-  ar: { dir: 'rtl', title: 'بطاقات البناء', need: 'تحتاج إلى', pieces: 'قطعة', steps: 'الخطوات', trains: 'ماذا يدرّب', limit: 'تحدّي الـ٢٠ قطعة', puzzles: 'ألغاز المخطّط', puzzlesHow: 'كل صف بناء واحد، من الأمام ومن اليمين ومن الأعلى. ابنِه ثم راجع الصفحة التالية.', answers: 'الأجوبة', answersHow: 'قد يختلف بناؤك ويطابق الصور الثلاث، وهذا صحيح أيضًا.', note: 'تصلح أي مكعبات بناء. إن لم تجد قطعة فاستعمل لونًا آخر أو قطعتين أصغر.', copy: 'الطباعة والمشاركة مجانية للبيت والمدرسة والعيادة.' },
+  en: { dir: 'ltr', title: 'Build cards', need: 'You need', pieces: 'pieces', steps: 'Steps', trains: 'What it trains', limit: '20-brick challenge', puzzles: 'Blueprint puzzles', puzzlesHow: 'Each row is one build, seen from the front, from the right and from above. Build it, then check the next page.', spot: 'What changed?', spotHow: 'Look at the first picture, cover it, then look at the second. What is different? The answers are on the next page.', answers: 'Answers', answersHow: 'Your build may be different and still match all three pictures. That counts too.', note: 'Works with any building bricks. If you do not have a piece, use another colour or two smaller ones.', copy: 'Free to print and share for home, school and clinic use.' },
+  ar: { dir: 'rtl', title: 'بطاقات البناء', need: 'تحتاج إلى', pieces: 'قطعة', steps: 'الخطوات', trains: 'ماذا يدرّب', limit: 'تحدّي الـ٢٠ قطعة', puzzles: 'ألغاز المخطّط', puzzlesHow: 'كل صف بناء واحد، من الأمام ومن اليمين ومن الأعلى. ابنِه ثم راجع الصفحة التالية.', spot: 'ماذا تغيّر؟', spotHow: 'انظر إلى الصورة الأولى ثم غطِّها، وانظر إلى الثانية. ما المختلف؟ الأجوبة في الصفحة التالية.', answers: 'الأجوبة', answersHow: 'قد يختلف بناؤك ويطابق الصور الثلاث، وهذا صحيح أيضًا.', note: 'تصلح أي مكعبات بناء. إن لم تجد قطعة فاستعمل لونًا آخر أو قطعتين أصغر.', copy: 'الطباعة والمشاركة مجانية للبيت والمدرسة والعيادة.' },
 };
 const KIND = {
   en: { brick: 'brick', plate: 'plate', tile: 'tile', slope: 'slope', round: 'round', arch: 'arch', fence: 'fence' },
@@ -31,7 +31,7 @@ function parts(bricks) {
 }
 
 (async () => {
-  const out = process.argv[2];
+  const [out, set = '1'] = process.argv.slice(2);
   fs.mkdirSync(out, { recursive: true });
   const { page, close } = await openFilm();
   const F = await page.evaluate(() => film.facts());
@@ -41,7 +41,8 @@ function parts(bricks) {
     if (!small.has(k)) small.set(k, await page.evaluate((l) => film.piece(l, 200, 150), look(b)));
     return small.get(k);
   };
-  const ids = [...Object.keys(F.CHALLENGE), ...Object.keys(F.TRAINS)];
+  const S = F.SETS[Number(set) - 1];
+  const ids = [...S.challenge, ...S.trains];
   const pics = {};
   for (const id of ids) {
     const bricks = F.BUILDS[id];
@@ -54,7 +55,12 @@ function parts(bricks) {
     }
     for (const b of bricks) await icon(b);
   }
-  const puzzle = Object.keys(F.BLUEPRINT);
+  const puzzle = S.blueprint;
+  const spots = [];
+  for (const id of S.changed) {
+    const [was, one, two] = await page.evaluate((i) => [null, 0, 1].map((r) => film.spot(i, r, 900, 700)), id);
+    spots.push({ id, r: 0, was, now: one }, { id, r: 1, was, now: two });
+  }
   for (const lang of ['en', 'ar']) {
     const t = T[lang];
     const num = (n) => (lang === 'ar' ? String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n));
@@ -84,6 +90,13 @@ function parts(bricks) {
       answers.push(`<div class="answer"><h3>${F.BLUEPRINT[id].name[lang]}<small>${F.BLUEPRINT[id].level[lang]}</small></h3><img src="${await page.evaluate((i) => film.build(i, 99, 900, 760, { angle: 0.55, tilt: 0.5 }), id)}"></div>`);
     }
     pages.push(`<section><header><h1>${t.puzzles}</h1></header><p class="how">${t.puzzlesHow}</p>${rows.join('')}${foot}</section>`, `<section><header><h1>${t.answers}</h1></header><p class="how">${t.answersHow}</p><div class="answers">${answers.join('')}</div>${foot}</section>`);
+    if (spots.length) {
+      const row = (s, i) => `<div class="puzzle spot"><h3>${num(i + 1)}<small>${F.CHANGED[s.id].name[lang]}</small></h3><div><figure><img src="${s.was}"><figcaption>${F.CHANGED_SAY.before[lang]}</figcaption></figure><figure><img src="${s.now}"><figcaption>${F.CHANGED_SAY.after[lang]}</figcaption></figure></div></div>`;
+      // The answers to the puzzles and to the changes share the last page.
+      const last = pages.pop();
+      pages.push(`<section><header><h1>${t.spot}</h1></header><p class="how">${t.spotHow}</p>${spots.map(row).join('')}${foot}</section>`,
+        last.replace(foot, `<div class="found"><h3>${t.spot}</h3><ol class="plain">${spots.map((s, i) => `<li><b>${num(i + 1)}</b> ${F.CHANGED[s.id].answers[s.r][lang]}</li>`).join('')}</ol></div>${foot}`));
+    }
     const html = `<!doctype html><html lang="${lang}" dir="${t.dir}"><meta charset="utf-8"><title>${F.BRAND.name[lang]}: ${t.title}</title><style>
       @font-face{font-family:Baloo;src:url(/font-bold.ttf);font-weight:700}@font-face{font-family:Baloo;src:url(/font-black.ttf);font-weight:800}
       @page{size:A4;margin:0}*{box-sizing:border-box;margin:0;padding:0}
@@ -111,6 +124,8 @@ function parts(bricks) {
       h3{font-size:15pt;font-weight:800;line-height:1.2}h3 small{display:block;font-size:11pt;color:#6A6485;font-weight:700}
       .puzzle{display:grid;grid-template-columns:26mm 1fr;align-items:center;flex:1;border-top:.5mm solid #E7DCC6;min-height:0}
       .puzzle>div{display:flex;justify-content:space-around}.puzzle img{height:50mm}
+      .spot img{height:46mm}figure{text-align:center}figcaption{font-size:11pt;color:#6A6485}
+      .found{margin-top:7mm}ol.plain{display:block}ol.plain li{display:block;border:0;padding:1mm 0}
       .answers{display:grid;grid-template-columns:1fr 1fr;gap:6mm;flex:1;min-height:0}.answer{border:.5mm solid #E7DCC6;border-radius:5mm;padding:5mm;display:flex;flex-direction:column;min-height:0}.answer img{width:100%;flex:1;min-height:0;object-fit:contain}
       footer{display:flex;justify-content:space-between;margin-top:4mm;font-size:10pt;color:#6A6485}footer b{color:#2A2542;font-weight:800;font-size:12pt}
     </style>${pages.join('')}`;
@@ -118,7 +133,7 @@ function parts(bricks) {
     await print.goto(page.url());
     await print.setContent(html, { waitUntil: 'load' });
     await print.evaluate(() => document.fonts.ready);
-    await print.pdf({ path: path.join(out, `build-cards-${lang}.pdf`), preferCSSPageSize: true, printBackground: true });
+    await print.pdf({ path: path.join(out, `build-cards-${set === '1' ? '' : `set-${set}-`}${lang}.pdf`), preferCSSPageSize: true, printBackground: true });
     await print.close();
   }
   await close();

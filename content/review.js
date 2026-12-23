@@ -20,8 +20,9 @@ for (const p of posts) for (const l of ['en', 'ar']) {
 }
 jpg(path.join(channel, 'banner-2560x1440.png'), 'banner.jpg', '1600:-1,crop=1600:480');
 jpg(path.join(channel, 'profile-picture.png'), 'profile.jpg', '400:-1');
-for (const s of ['challenge', 'trains', 'blueprint']) for (const l of ['en', 'ar']) jpg(path.join(channel, `playlist-${s}-${l}.png`), `playlist-${s}-${l}.jpg`, '800:-1');
-for (const l of ['en', 'ar']) [3, 4, 9, 17].forEach((n, i) => {
-  execFileSync('pdftoppm', ['-r', '75', '-f', String(n), '-l', String(n), '-singlefile', '-jpeg', path.join(cards, `build-cards-${l}.pdf`), path.join(out, `card-${l}-${i + 1}`)]);
+for (const s of ['challenge', 'trains', 'blueprint', 'changed']) for (const l of ['en', 'ar']) jpg(path.join(channel, `playlist-${s}-${l}.png`), `playlist-${s}-${l}.jpg`, '800:-1');
+// Four pages from the cards of each set.
+for (const [tail, pages, mark] of [['', [3, 4, 9, 17], ''], ['set-2-', [3, 4, 13, 18], '2-']]) for (const l of ['en', 'ar']) pages.forEach((n, i) => {
+  execFileSync('pdftoppm', ['-r', '75', '-f', String(n), '-l', String(n), '-singlefile', '-jpeg', path.join(cards, `build-cards-${tail}${l}.pdf`), path.join(out, `card-${mark}${l}-${i + 1}`)]);
 });
 fs.copyFileSync(path.join(__dirname, '../assets/mascot/turki.png'), path.join(out, 'torki.png'));

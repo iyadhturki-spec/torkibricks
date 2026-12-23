@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TorkiBricks video set one</title>
-<meta name="claude:search" content="Review page for the first set of TorkiBricks channel content: twelve short vertical brick-building videos in English and Arabic, with the title, description and tags for each post, voice lines to record, posting dates, the channel banner and profile picture, and previews of the printable build cards. Bright yellow, mint and blueprint-blue bands with big rounded lettering. Also known as a content calendar or video approval page.">
+<title>TorkiBricks channel videos</title>
+<meta name="claude:search" content="Review page for the TorkiBricks channel content, two sets of twelve short vertical brick-building videos in English and Arabic, with the title, description and tags for each post, voice lines to record, posting dates, the channel banner and profile picture, and previews of the printable build cards. Bright yellow, mint and blueprint-blue bands with big rounded lettering. Also known as a content calendar or video approval page.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1b1730);--ink:light-dark(#2A2542,#F4EFE2);--soft:light-dark(#5d5779,#b9b3d2);--card:light-dark(#fff,#262142);--on:#2A2542}
@@ -24,7 +24,8 @@ nav{position:sticky;top:0;z-index:2;background:var(--card);display:flex;gap:10px
 button{font:800 17px/1 "Baloo Bhaijaan 2",system-ui,sans-serif;min-height:44px;padding:10px 20px;border:0;border-radius:14px;cursor:pointer;background:#EFE6D3;color:var(--on);box-shadow:0 4px #D9CCB0}
 button[aria-pressed=true]{background:#F0705A;color:#fff;box-shadow:0 4px #C24A36}
 button:focus-visible,summary:focus-visible{outline:3px solid #2F74BE;outline-offset:3px}
-.challenge{background:#F9CB4B;color:var(--on)}.trains{background:#BFE8D4;color:var(--on)}.blueprint{background:#28539B;color:#fff}
+.challenge{background:#F9CB4B;color:var(--on)}.trains{background:#BFE8D4;color:var(--on)}.blueprint{background:#28539B;color:#fff}.changed{background:#DCD0F7;color:var(--on)}
+[hidden]{display:none!important}.gap{width:18px}
 .lead{margin:8px 0 24px;font-weight:700}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 18px}
 article{display:flex;flex-direction:column;gap:10px}
@@ -36,27 +37,28 @@ summary{padding:10px 14px;font-weight:800;cursor:pointer;min-height:44px}
 .in li{margin:6px 0}.in ol{padding-inline-start:0;margin:0;list-style:none}.in b{font-weight:800}
 .look{display:grid;grid-template-columns:3fr 1fr;gap:18px;align-items:center}
 .look img{border-radius:18px;width:100%}.look .round{border-radius:50%}
-.three,.cards{display:grid;gap:18px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:18px}.three img{border-radius:14px}
+.three,.cards{display:grid;gap:18px;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:18px}.three img{border-radius:14px}
 .cards{grid-template-columns:repeat(4,minmax(0,1fr))}.cards img{border:1px solid #d9d3c6;border-radius:8px;width:100%}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:20px}.facts p{margin-top:6px}
 a{color:inherit}
-@media(max-width:820px){.grid,.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:1fr}header img{height:240px}}
+@media(max-width:820px){.grid,.cards,.three{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:1fr}header img{height:240px}}
 @media(max-width:460px){header .top{grid-template-columns:1fr}header img{height:200px}.look{grid-template-columns:1fr}.look .round{width:140px;margin:auto}}
 </style>
 </head>
 <body>
-<header><div class="top"><div><h1>Twelve videos, ready for your yes</h1><p>Each one exists in English and Arabic. Nothing has been posted. The dates start on Sunday 3 January and move if you need more time.</p></div><img src="torki.png" alt="Torki waving, holding his tablet"></div></header>
-<nav aria-label="Language of the videos and texts"><button id="en" aria-pressed="true">English</button><button id="ar" aria-pressed="false">العربية</button></nav>
+<header><div class="top"><div><h1>Channel videos, ready for your yes</h1><p>Two sets of twelve, each video in English and Arabic. Nothing has been posted. January's set starts on Sunday 3 January, February's on Sunday 31 January.</p></div><img src="torki.png" alt="Torki waving, holding his tablet"></div></header>
+<nav aria-label="Set and language"><button id="s2" aria-pressed="true">New: set two</button><button id="s1" aria-pressed="false">Set one</button><span class="gap"></span><button id="en" aria-pressed="true">English</button><button id="ar" aria-pressed="false">العربية</button></nav>
+<section id="news"><h2>What is new in set two</h2><div class="facts"><div><h3>Faster openings</h3><p>The challenge is now a guessing game: building starts in the first second and the name comes last. The explainers open with a parent's question.</p></div><div><h3>Something to do</h3><p>Viewers guess, count the pieces aloud, or say what comes next before the answer lands. "What changed?" is a new memory game.</p></div><div><h3>Made for February</h3><p>The lantern is planned for 7 February, because <a href="https://gulfnews.com/uae/ramadan/when-does-ramadan-2027-begin-everything-you-need-to-know-1.500630523">Ramadan is expected to begin on the 8th</a>. The date palm comes the day before Founding Day.</p></div></div></section>
 <section class="challenge"><h2>20-brick challenge</h2><p class="lead">Sundays. A new build from exactly 20 pieces, then the viewer's turn.</p><div class="grid" id="challenge"></div></section>
 <section class="trains"><h2>What this build trains</h2><p class="lead">Tuesdays. These work with captions alone, and each has lines for you to record in your own voice.</p><div class="grid" id="trains"></div></section>
-<section class="blueprint"><h2>Blueprint puzzle</h2><p class="lead">Thursdays. Three flat views, time to think, then the answer. They get harder each week.</p><div class="grid" id="blueprint"></div></section>
-<section><h2>Channel look</h2><p class="lead">The profile picture is the app's icon, so people recognise both. The names stay inside the part of the banner that every screen shows.</p>
-<div class="look"><img src="banner.jpg" alt="Channel banner: Torki, the name TorkiBricks in English and Arabic, and four builds"><img class="round" src="profile.jpg" alt="Profile picture: Torki waving on yellow"></div>
+<section class="blueprint"><h2>Blueprint puzzle</h2><p class="lead">Thursdays. Three flat views, time to think, then the answer.</p><div class="grid" id="blueprint"></div></section>
+<section class="changed"><h2>What changed?</h2><p class="lead">Thursdays, in turn with the puzzle. Look, it hides, then find what is different. The second round is harder.</p><div class="grid" id="changed"></div></section>
+<section><h2>Playlist covers</h2><p class="lead">One for each series on your TorkiTherapy channel. The TorkiBricks banner and profile picture are kept in the project files, in case you open a separate channel later.</p>
 <div class="three" id="lists"></div></section>
-<section class="challenge"><h2>Printable build cards</h2><p class="lead">One PDF in each language, 18 A4 pages: what you need and the steps for eight builds, then the four puzzles with answers.</p><div class="cards" id="cards"></div></section>
+<section class="challenge"><h2>Printable build cards</h2><p class="lead">One PDF for each set and language: what you need and the steps for eight builds, then the puzzles with answers.</p><div class="cards" id="cards"></div></section>
 <section><h2>Before the first post</h2><div class="facts">
 <div><h3>Made for kids?</h3><p>YouTube asks this for every video, and the answer is yours to give. My suggestion: yes for the challenge and the puzzles, no for the explainers, which speak to parents. On a video marked for kids, <a href="https://support.google.com/youtube/answer/9632097">YouTube turns off comments, cards and end screens</a>, so no video asks for a comment.</p></div>
-<div><h3>Music</h3><p>The tunes are from the app. <a href="https://elevenlabs.io/eleven-music-model-specific-terms">ElevenLabs allows online commercial use</a> of its music on its own plans, but treats some games separately. Yours were made through Higgsfield, whose terms I have not checked.</p></div>
+<div><h3>Music</h3><p>The tunes are the ones from the app, made through Higgsfield. <a href="https://higgsfield.ai/creator-hub/help-center/account-and-privacy/who-owns-my-generations-and-can-i-use-them-commercially">Its help page says you own what you make and may use it commercially</a>, and names YouTube as an example. The music model is from ElevenLabs, whose own rules also apply.</p></div>
 <div><h3>Names</h3><p>No brick maker is named anywhere, and every description says TorkiBricks is independent. The descriptions of the explainers also say they are not an assessment or a treatment.</p></div>
 </div></section>
 <script>
@@ -65,15 +67,19 @@ const POSTS=/*POSTS*/[];
 const T={en:{post:'Post text',voice:'Your voice lines',copy:'Copy',done:'Copied',fail:'Select the text to copy it',kids:'Made for kids: yes',adult:'Made for kids: no'},ar:{post:'نص المنشور',voice:'نص التسجيل الصوتي',copy:'نسخ',done:'تم النسخ',fail:'حدّد النص لنسخه',kids:'مخصّص للأطفال: نعم',adult:'مخصّص للأطفال: لا'}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const day=(d,l)=>new Date(d+'T12:00').toLocaleDateString(l==='ar'?'ar-SA-u-ca-gregory':'en-GB',{weekday:'long',day:'numeric',month:'long'});
-const show=l=>{
+let set=2,lang='en';
+const show=()=>{
+  const l=lang;
   const t=T[l],dir=l==='ar'?'rtl':'ltr';
-  for(const s of['challenge','trains','blueprint'])document.getElementById(s).innerHTML=POSTS.filter(p=>p.series===s).map(p=>`<article dir="${dir}" lang="${l}"><video controls playsinline preload="none" poster="v/${p.file}-${l}-cover.jpg" src="v/${p.file}-${l}.mp4" aria-label="${esc(p.title[l])}"></video><h3>${esc(p.title[l])}</h3><div class="when">${day(p.day,l)}</div><details><summary>${t.post}</summary><div class="in"><p>${esc(p.about[l]+'\n\n'+p.tags[l])}</p><p><b>${p.forKids?t.kids:t.adult}</b></p><button data-id="${p.id}">${t.copy}</button></div></details>${p.voice?`<details><summary>${t.voice}</summary><div class="in"><ol>${p.voice[l].map(([a,x])=>`<li><b dir="ltr">0:${String(Math.floor(a)).padStart(2,'0')}</b> ${esc(x)}</li>`).join('')}</ol></div></details>`:''}</article>`).join('');
-  document.getElementById('lists').innerHTML=['challenge','trains','blueprint'].map(s=>`<img src="playlist-${s}-${l}.jpg" alt="Playlist cover for the ${s} series">`).join('');
-  document.getElementById('cards').innerHTML=[1,2,3,4].map(i=>`<img src="card-${l}-${i}.jpg" alt="Page from the build cards">`).join('');
+  for(const s of['challenge','trains','blueprint','changed']){const mine=POSTS.filter(p=>p.series===s&&p.set===set);document.getElementById(s).parentNode.hidden=!mine.length;document.getElementById(s).innerHTML=mine.map(p=>`<article dir="${dir}" lang="${l}"><video controls playsinline preload="none" poster="v/${p.file}-${l}-cover.jpg" src="v/${p.file}-${l}.mp4" aria-label="${esc(p.title[l])}"></video><h3>${esc(p.title[l])}</h3><div class="when">${day(p.day,l)}</div><details><summary>${t.post}</summary><div class="in"><p>${esc(p.about[l]+'\n\n'+p.tags[l])}</p><p><b>${p.forKids?t.kids:t.adult}</b></p><button data-id="${p.id}">${t.copy}</button></div></details>${p.voice?`<details><summary>${t.voice}</summary><div class="in"><ol>${p.voice[l].map(([a,x])=>`<li><b dir="ltr">0:${String(Math.floor(a)).padStart(2,'0')}</b> ${esc(x)}</li>`).join('')}</ol></div></details>`:''}</article>`).join('')}
+  document.getElementById('news').hidden=set!==2;
+  document.getElementById('lists').innerHTML=['challenge','trains','blueprint','changed'].map(s=>`<img src="playlist-${s}-${l}.jpg" alt="Playlist cover for the ${s} series">`).join('');
+  document.getElementById('cards').innerHTML=[1,2,3,4].map(i=>`<img src="card-${set===2?'2-':''}${l}-${i}.jpg" alt="Page from the build cards">`).join('');
   for(const b of['en','ar'])document.getElementById(b).setAttribute('aria-pressed',b===l);
+  for(const n of[1,2])document.getElementById('s'+n).setAttribute('aria-pressed',n===set);
 };
-document.getElementById('en').onclick=()=>show('en');
-document.getElementById('ar').onclick=()=>show('ar');
+for(const b of['en','ar'])document.getElementById(b).onclick=()=>{lang=b;show()};
+for(const n of[1,2])document.getElementById('s'+n).onclick=()=>{set=n;show()};
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-id]');if(!b)return;
   const l=b.closest('article').lang,p=POSTS.find(x=>x.id===b.dataset.id);
@@ -81,7 +87,7 @@ document.addEventListener('click',async e=>{
 });
 // One video at a time.
 document.addEventListener('play',e=>document.querySelectorAll('video').forEach(v=>v!==e.target&&v.pause()),true);
-show('en');
+show();
 }
 </script>
 </body></html>

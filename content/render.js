@@ -1,4 +1,4 @@
-// Makes the videos: node content/render.js <folder> [id ...]   (all twelve when no id is given)
+// Makes the videos: node content/render.js <folder> [id ...]   (every video when no id is given)
 // Each one is drawn once and written twice, in English and in Arabic. The "What this build trains"
 // videos also get a "for-voice" copy with the music turned down, to record a voice over.
 // ONLY_SOUND=1 keeps the pictures that are already in the folder and mixes the sound again.
@@ -9,10 +9,12 @@ const { openFilm, root } = require('./serve');
 
 const FPS = 30;
 const RATE = 44100;
-const SETS = {
-  challenge: { ids: ['firetruck', 'penguin', 'castle', 'dhow'], tune: 'play' },
-  trains: { ids: ['pyramid', 'bridge', 'butterfly', 'robot'], tune: 'story' },
-  blueprint: { ids: ['bp1', 'bp2', 'bp3', 'bp4'], tune: 'mission' },
+// The tune of each series, in set one and after it.
+const TUNES = {
+  challenge: ['play', 'world'],
+  trains: ['story', 'map'],
+  blueprint: ['mission', 'mission'],
+  changed: ['rain', 'rain'],
 };
 const sounds = path.join(root, 'assets/sounds');
 const pcm = (file, args = []) => {
@@ -41,8 +43,11 @@ function soundtrack(file, info, tune, from, loud) {
   const [out, ...only] = process.argv.slice(2);
   fs.mkdirSync(out, { recursive: true });
   const { page, close } = await openFilm();
-  for (const [series, set] of Object.entries(SETS)) {
-    for (const [k, id] of set.ids.entries()) {
+  const sets = await page.evaluate(() => film.facts().SETS);
+  for (const [series, tunes] of Object.entries(TUNES)) {
+    const ids = sets.flatMap((s) => s[series]);
+    for (const [k, id] of ids.entries()) {
+      const tune = tunes[sets[0][series].includes(id) ? 0 : 1];
       if (only.length && !only.includes(id)) continue;
       const began = Date.now();
       const info = await page.evaluate((i) => film.open(i), id);
@@ -64,7 +69,7 @@ function soundtrack(file, info, tune, from, loud) {
       const mixes = [['', 1.25], ...(series === 'trains' ? [['-for-voice', 0.3]] : [])];
       for (const [tail, loud] of mixes) {
         const wav = `${name('mix')}${tail}.f32`;
-        soundtrack(wav, info, set.tune, 4 + k * 26, loud);
+        soundtrack(wav, info, tune, 4 + (k % 4) * 26, loud);
         for (const l of ['en', 'ar']) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', `${name(l)}.silent.mp4`, '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', wav, '-map', '0:v', '-map', '1:a', '-af', 'alimiter=limit=0.84:level=false', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', `${name(l)}${tail}.mp4`]);
         fs.unlinkSync(wav);
       }

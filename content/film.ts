@@ -10,8 +10,8 @@ import { views } from '@/game/workshop';
 import { topOf, type Brick } from '@/domain/challenges';
 import { brick as brickColors, type BrickColor } from '@/design/tokens';
 
-import { BUILDS, type BuildId } from './builds';
-import { BLUEPRINT, BLUEPRINT_END, BLUEPRINT_SAY, BRAND, CHALLENGE, CHALLENGE_END, SERIES, TRAINS, TRAINS_END, TRAINS_LABEL, type Both, type Lang } from './words';
+import { BUILDS, changed, type BuildId, type ChangeId } from './builds';
+import { BLUEPRINT, BLUEPRINT_END, BLUEPRINT_SAY, BRAND, CHALLENGE, CHALLENGE_END, CHANGED, CHANGED_END, CHANGED_SAY, CHIPS, GUESS, GUESS_END, SERIES, SETS, TRAINS, TRAINS_END, TRAINS_LABEL, type Both, type Lang } from './words';
 
 const W = 1080;
 const H = 1920;
@@ -20,12 +20,16 @@ const LOOK = {
   challenge: { bg: '#F9CB4B', dot: '#F3BF33', tag: '#F0705A', tagDeep: '#C24A36', tagInk: '#FFFFFF', ink: INK },
   trains: { bg: '#BFE8D4', dot: '#AFDEC7', tag: '#2B8F66', tagDeep: '#1D6B4B', tagInk: '#FFFFFF', ink: INK },
   blueprint: { bg: '#28539B', dot: '#335FA9', tag: '#F9CB4B', tagDeep: '#C08F15', tagInk: INK, ink: '#FFFFFF' },
+  changed: { bg: '#DCD0F7', dot: '#D0C1F2', tag: '#7A5AC8', tagDeep: '#573C9C', tagInk: '#FFFFFF', ink: INK },
 };
 type Series = keyof typeof LOOK;
 export const SERIES_OF: Record<string, Series> = {};
 for (const id of Object.keys(CHALLENGE)) SERIES_OF[id] = 'challenge';
 for (const id of Object.keys(TRAINS)) SERIES_OF[id] = 'trains';
 for (const id of Object.keys(BLUEPRINT)) SERIES_OF[id] = 'blueprint';
+for (const id of Object.keys(CHANGED)) SERIES_OF[id] = 'changed';
+/** From set two on: the challenge is a guessing game and the explainers open with a parent's question. */
+const setTwo = (id: string) => !Object.values(SETS[0]).flat().includes(id);
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (t: number) => {
@@ -52,6 +56,16 @@ const CAMERA: Partial<Record<string, { angle?: number; tilt?: number; zoom?: num
   bridge: { angle: 0.45, tilt: 0.36 },
   butterfly: { angle: 0.12, tilt: 1.05 },
   robot: { angle: 0.4, tilt: 0.32, zoom: 0.95 },
+  rocket: { angle: 0.35, tilt: 0.26, zoom: 1 },
+  lantern: { angle: 0.35, tilt: 0.28, zoom: 1 },
+  camel: { angle: 0.12, tilt: 0.22, zoom: 1.04 },
+  palm: { angle: 0.45, tilt: 0.3, zoom: 1.06 },
+  caterpillar: { angle: -0.15, tilt: 0.42, zoom: 1.2 },
+  tower: { angle: 0.55, tilt: 0.3, zoom: 0.86 },
+  cake: { angle: 0.785, tilt: 0.5 },
+  stairs: { angle: -0.35, tilt: 0.32, zoom: 1.12 },
+  house: { angle: 0.42, tilt: 0.42, zoom: 1.08 },
+  train: { angle: 0.3, tilt: 0.36, zoom: 1.12 },
 };
 export const cameraOf = (id: string) => ({ angle: 0.5, tilt: 0.5, zoom: 1, ...CAMERA[id] });
 
@@ -61,6 +75,8 @@ interface Shot {
   count: number;
   falling?: number;
   fall?: number;
+  /** From how high a piece falls. */
+  drop?: number;
   angle: number;
   tilt: number;
   zoom: number;
@@ -74,7 +90,7 @@ class Table {
   // The scene's own loop never runs here; these are the parts of it the film moves by hand.
   private s: any;
   private key = '';
-  constructor(w: number, h: number) {
+  constructor(private w: number, private h: number) {
     this.s = new BrickScene(this.canvas);
     this.s.resize(w, h);
     for (const o of this.s.scene.children as THREE.Object3D[]) if ((o as THREE.Mesh).isMesh) o.visible = false;
@@ -82,6 +98,13 @@ class Table {
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.s.scene.add(floor);
+  }
+  /** Where the middle of a piece is on the last picture drawn. */
+  where(bricks: Brick[], b: Brick): [number, number] {
+    const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
+    const p = new THREE.Vector3(b.x + b.w / 2 - mid(bricks.flatMap((o) => [o.x, o.x + o.w])), ((b.z + topOf(b)) / 2) * 0.4, b.y + b.d / 2 - mid(bricks.flatMap((o) => [o.y, o.y + o.d])));
+    p.project(this.s.camera);
+    return [((p.x + 1) / 2) * this.w, ((1 - p.y) / 2) * this.h];
   }
   draw(shot: Shot): HTMLCanvasElement {
     const { bricks, count } = shot;
@@ -106,7 +129,7 @@ class Table {
     for (const mesh of this.s.bricks.children as THREE.Group[]) {
       const f = t < 0.62 ? 1 - (t / 0.62) ** 2 : 0;
       const q = t >= 0.62 ? Math.sin(((t - 0.62) / 0.38) * Math.PI) * 0.08 : 0;
-      mesh.position.y = mesh.userData.restY + f * 5;
+      mesh.position.y = mesh.userData.restY + f * (shot.drop ?? 5);
       mesh.scale.set(1 + q, 1 - q, 1 + q);
     }
     this.s.world.scale.setScalar(Math.max(0.0001, shot.scale ?? 1));
@@ -340,7 +363,7 @@ function endCard(c: Ctx, lang: Lang, series: Series, words: { big: Both; small: 
   torki(c, 'turki', W / 2 + 20, 1395, Math.min(730, 1395 - (430 + h + 6) - 70), t / 0.45);
   c.font = font(76);
   const w = Math.max(560, c.measureText(BRAND.name[lang]).width + 130);
-  slab(c, W / 2 - w / 2, 1385, w, 128, '#FFFFFF', series === 'blueprint' ? '#B9CBE8' : series === 'trains' ? '#8CC7A9' : '#E3AE28', 34, 14);
+  slab(c, W / 2 - w / 2, 1385, w, 128, '#FFFFFF', series === 'blueprint' ? '#B9CBE8' : series === 'trains' ? '#8CC7A9' : series === 'changed' ? '#B9A6E8' : '#E3AE28', 34, 14);
   say(c, lang, BRAND.name[lang], W / 2, 1449, 76);
 }
 
@@ -359,6 +382,8 @@ interface Film {
 }
 const LANGS: Lang[] = ['en', 'ar'];
 const T3 = { w: 1080, h: 760 };
+/** A square picture with more sky, so a falling piece is not cut off above. `h` is the height the build is sized for. */
+const tall = (h: number) => ({ zoom: h / 1080, up: (1080 - h) / 2 });
 const FALL = 0.3;
 
 /** Which pieces are on the table at a time, when piece i is let go at starts[i]. */
@@ -404,13 +429,57 @@ function challenge(id: keyof typeof CHALLENGE): Film {
   };
 }
 
+/** The same twenty pieces as a guessing game: the build starts at once, speeds up, and the name comes last. */
+function guess(id: keyof typeof CHALLENGE): Film {
+  const bricks = BUILDS[id];
+  const cam = cameraOf(id);
+  const starts: number[] = [];
+  let at = 0.5;
+  bricks.forEach((_, i) => {
+    starts.push(at);
+    at += i === 16 ? 1.5 : mix(0.78, 0.5, i / 19);
+  });
+  const lastGuess = starts[16] + 0.5;
+  const built = starts[19] + 0.75;
+  const end = built + 4;
+  return {
+    seconds: end + 3.2,
+    cover: starts[9] + 0.4,
+    cues: [...starts.map((s) => ({ t: s + FALL * 0.62, sound: 'click' as const })), { t: lastGuess, sound: 'pop' }, { t: built, sound: 'cheer' }, { t: end + 0.1, sound: 'pop' }],
+    frame(t, out) {
+      if (t >= end) return LANGS.forEach((l) => endCard(out[l], l, 'challenge', GUESS_END, t - end));
+      const spin = t < built ? mix(-0.55, 0.15, t / built) : 0.15 + ease((t - built) / 3.6) * Math.PI * 2;
+      const p = placing(starts, t);
+      const shot = p.count ? table(1080, 1080).draw({ bricks, ...p, angle: cam.angle + spin, tilt: cam.tilt, zoom: cam.zoom * tall(840).zoom, drop: 3 }) : null;
+      for (const l of LANGS) {
+        const c = out[l];
+        backdrop(c, 'challenge');
+        if (t >= built) confetti(c, t - built - 0.1, W / 2, 900);
+        if (shot) c.drawImage(shot, 0, 480 - tall(840).up);
+        tag(c, l, 'challenge');
+        const [line, since] = t >= built ? [CHALLENGE[id].name, built] : t >= lastGuess ? [GUESS.last, lastGuess] : [GUESS.ask, -1];
+        const k = pop((t - since) / 0.35);
+        c.save();
+        c.translate(W / 2, 400);
+        c.scale(k, k);
+        say(c, l, line[l], 0, 0, t >= built ? 124 : 100, { max: 960 });
+        c.restore();
+        studs(c, starts.filter((s) => s + FALL * 0.62 <= t).length, 1345);
+        mark(c, l, 'challenge');
+      }
+    },
+  };
+}
+
 function trains(id: keyof typeof TRAINS): Film {
   const bricks = BUILDS[id];
   const w = TRAINS[id];
   const cam = cameraOf(id);
-  const at = { why: 4.2, school: 14.6, home: 20.2, end: 26.4 };
+  const two = setTwo(id);
+  const chips = CHIPS[id];
+  const at = two ? { why: 3.4, school: 14.6, home: 20, end: 25.8 } : { why: 4.2, school: 14.6, home: 20.2, end: 26.4 };
   // The butterfly grows in pairs, and so do the robot's legs: twins land together.
-  const twins = (i: number) => i > 0 && bricks[i].z === bricks[i - 1].z && bricks[i].color === bricks[i - 1].color && bricks[i].w === bricks[i - 1].w && bricks[i].d === bricks[i - 1].d && bricks[i].kind === bricks[i - 1].kind;
+  const twins = (i: number) => i > 0 && !chips && bricks[i].z === bricks[i - 1].z && bricks[i].color === bricks[i - 1].color && bricks[i].w === bricks[i - 1].w && bricks[i].d === bricks[i - 1].d && bricks[i].kind === bricks[i - 1].kind;
   const groups: number[] = [];
   let g = -1;
   bricks.forEach((_, i) => {
@@ -418,8 +487,9 @@ function trains(id: keyof typeof TRAINS): Film {
     if (!pair) g++;
     groups.push(g);
   });
-  const gap = (at.school - at.why - 1.2) / (g + 1);
-  const starts = groups.map((k) => at.why + 0.5 + k * gap);
+  const wait = chips?.wait ? 2.2 : 0;
+  const gap = (at.school - at.why - 1.2 - wait) / (g + 1);
+  const starts = groups.map((k, i) => at.why + 0.5 + k * gap + (chips?.wait !== undefined && i >= chips.wait ? wait : 0));
   return {
     seconds: at.end + 3.8,
     cover: 1.6,
@@ -429,16 +499,38 @@ function trains(id: keyof typeof TRAINS): Film {
       const hook = t < at.why;
       const p = hook ? { count: bricks.length, fall: 0, falling: 1 } : placing(starts, t);
       const spin = hook ? -0.3 + t * 0.14 : t < at.school ? mix(-0.3, 0.2, (t - at.why) / (at.school - at.why)) : 0.2 + Math.sin((t - at.school) * 0.45) * 0.45;
-      const shot = table(T3.w, 760).draw({ bricks, ...p, angle: cam.angle + spin * (id === 'butterfly' ? 0.4 : 1), tilt: cam.tilt, zoom: cam.zoom, scale: hook ? 1 - ease((t - (at.why - 0.35)) / 0.28) : 1 });
+      const shot = table(1080, two ? 1080 : 760).draw({ bricks, ...p, angle: cam.angle + spin * (id === 'butterfly' ? 0.4 : 1), tilt: cam.tilt, zoom: cam.zoom * (two ? tall(760).zoom : 1), drop: two ? 3 : 5, scale: hook ? 1 - ease((t - (at.why - 0.35)) / 0.28) : 1 });
       const beat = hook ? 0 : t < at.school ? at.why : t < at.home ? at.school : at.home;
       for (const l of LANGS) {
         const c = out[l];
         backdrop(c, 'trains');
-        c.drawImage(shot, 0, hook ? 660 : 495);
+        c.drawImage(shot, 0, (hook ? (two ? 600 : 660) : chips ? mix(545, 495, ease((t - at.school + 0.3) / 0.3)) : 495) - (two ? tall(760).up : 0));
         tag(c, l, 'trains');
-        if (hook) say(c, l, w.hook[l], W / 2, 400, 92, { max: 880, line: 1.0 });
-        else {
+        if (hook) {
+          say(c, l, w.hook[l], W / 2, two ? 385 : 400, 92, { max: two ? 940 : 880, line: 1.0 });
+          if (two) torki(c, 'listen', l === 'ar' ? 230 : 850, 1560, 400, (t + 0.2) / 0.4);
+        } else {
           say(c, l, w.skill[l], W / 2, 405, 112, { max: 940 });
+          if (chips && t < at.school - 0.3) {
+            // The word of the piece that is going on, or a question mark while the viewer answers.
+            const i = starts.filter((s) => s <= t).length - 1;
+            const asking = chips.wait !== undefined && i === chips.wait - 1 && t > starts[i] + gap;
+            const word = asking ? { en: '?', ar: '؟' } : chips.say[i - chips.from];
+            if (word) {
+              const since = asking ? starts[i] + gap : starts[i];
+              c.font = font(64);
+              const wide = Math.max(150, c.measureText(word[l]).width + 80);
+              const face = brickColors[bricks[i].color];
+              const dark = ['red', 'blue', 'purple', 'green'].includes(bricks[i].color);
+              const s = pop((t - since) / 0.25);
+              c.save();
+              c.translate(W / 2, 545);
+              c.scale(s, s);
+              slab(c, -wide / 2, -50, wide, 100, asking ? '#FFFFFF' : face.top, asking ? '#8CC7A9' : face.dark, 28, 11);
+              say(c, l, word[l], 0, 0, 64, { color: dark && !asking ? '#FFFFFF' : INK });
+              c.restore();
+            }
+          }
           const text = beat === at.why ? w.why[l] : beat === at.school ? w.school[l] : w.home[l];
           const label = beat === at.why ? null : beat === at.school ? TRAINS_LABEL.school[l] : TRAINS_LABEL.home[l];
           const k = pop((t - beat) / 0.35);
@@ -554,8 +646,103 @@ function blueprint(id: keyof typeof BLUEPRINT): Film {
   };
 }
 
+/** Look, hide, find the one thing that is different. Two rounds. */
+function whatChanged(id: ChangeId): Film {
+  const before = BUILDS[id];
+  const cam = cameraOf(id);
+  // One round: look until `hide`, a curtain until `ask`, think until `show`, then the answer.
+  const len = { look: 4.2, hide: 1.3, ask: 5.6, show: 3.2 };
+  const whole = len.look + len.hide + len.ask + len.show;
+  const from = 0.2;
+  const end = from + whole * 2;
+  const rounds = ([0, 1] as const).map((r) => {
+    const after = changed(id, r);
+    const old = new Map(before.map((b) => [`${b.id}~${r + 1}`, b]));
+    // What to circle: the pieces that are new or moved, or the place a piece has left.
+    const moved = after.filter((b) => ['x', 'y', 'z', 'color'].some((k) => (b as any)[k] !== (old.get(b.id) as any)[k]));
+    const lost = before.filter((b) => !after.some((a) => a.id === `${b.id}~${r + 1}`));
+    return { after, marks: [...moved, ...lost], t: from + r * whole };
+  });
+  return {
+    seconds: end + 3.4,
+    cover: from + 1.5,
+    cues: rounds.flatMap((r) => [
+      { t: r.t + 0.05, sound: 'pop' as const },
+      { t: r.t + len.look, sound: 'pop' as const },
+      { t: r.t + len.look + len.hide, sound: 'pop' as const },
+      { t: r.t + len.look + len.hide + len.ask, sound: 'cheer' as const },
+    ]).concat({ t: end + 0.1, sound: 'pop' }),
+    frame(t, out) {
+      if (t >= end) return LANGS.forEach((l) => endCard(out[l], l, 'changed', CHANGED_END, t - end));
+      const n = t < rounds[1].t ? 0 : 1;
+      const r = rounds[n];
+      const u = Math.max(0, t - r.t);
+      const hide = len.look;
+      const ask = hide + len.hide;
+      const show = ask + len.ask;
+      // During the answer the two pictures take turns, starting with the one from before.
+      const old = u < hide + len.hide / 2 || (u >= show && Math.floor((u - show) / 0.8) % 2 === 0);
+      const bricks = old ? before : r.after;
+      const tb = table(T3.w, 800);
+      const shot = tb.draw({ bricks, count: bricks.length, angle: cam.angle, tilt: cam.tilt, zoom: cam.zoom });
+      const rings = u >= show ? r.marks.map((b) => tb.where(bricks, b)) : [];
+      const top = 520;
+      const shut = Math.min(ease((u - hide + 0.3) / 0.3), 1 - ease((u - ask) / 0.3));
+      const [word, since] = u < hide ? [n ? CHANGED_SAY.again : CHANGED_SAY.look, 0] : u < ask ? [CHANGED_SAY.hide, hide] : u < show ? [CHANGED_SAY.ask, ask] : [CHANGED[id].answers[n], show];
+      for (const l of LANGS) {
+        const c = out[l];
+        backdrop(c, 'changed');
+        c.drawImage(shot, 0, top);
+        if (shut > 0) {
+          // A roller blind in the colour of the series.
+          c.save();
+          c.beginPath();
+          c.rect(60, top - 10, 960, 830);
+          c.clip();
+          slab(c, 60, top - 10 - 840 * (1 - shut), 960, 800, '#7A5AC8', '#573C9C', 40, 16);
+          say(c, l, l === 'ar' ? '؟' : '?', W / 2, top + 390 - 840 * (1 - shut), 360, { color: '#FFFFFF' });
+          c.restore();
+        }
+        for (const [x, y] of rings) {
+          const s = 1 + 0.08 * Math.sin((u - show) * 7);
+          for (const [color, wide] of [['#FFFFFF', 22], ['#F0705A', 12]] as const) {
+            c.strokeStyle = color;
+            c.lineWidth = wide;
+            c.beginPath();
+            c.arc(x, top + y, 105 * s, 0, 7);
+            c.stroke();
+          }
+        }
+        tag(c, l, 'changed');
+        const k = n === 0 && u < hide ? 1 : pop((t - r.t - since) / 0.3);
+        c.save();
+        c.translate(W / 2, 420);
+        c.scale(k, k);
+        say(c, l, word[l], 0, 0, u >= show || word === CHANGED_SAY.again ? 78 : 96, { max: 940, line: 1.0, middle: true });
+        c.restore();
+        if (u < hide || (u >= ask && u < show)) {
+          const left = u < hide ? 1 - u / hide : 1 - (u - ask) / len.ask;
+          slab(c, 100, 1400, 880, 34, '#C3B2EC', '#C3B2EC', 17, 0);
+          c.fillStyle = '#7A5AC8';
+          c.beginPath();
+          c.roundRect(l === 'ar' ? 100 + 880 * (1 - left) : 100, 1400, Math.max(34, 880 * left), 34, 17);
+          c.fill();
+          if (u >= ask) say(c, l, BLUEPRINT_SAY.think[l], W / 2, 1490, 42, { weight: 700 });
+        }
+        if (u >= show) {
+          const side = old ? CHANGED_SAY.before[l] : CHANGED_SAY.after[l];
+          slab(c, W / 2 - 130, 1385, 260, 100, old ? '#FFFFFF' : '#F9CB4B', old ? '#B9A6E8' : '#C08F15', 28, 11);
+          say(c, l, side, W / 2, 1435, 58);
+        }
+        mark(c, l, 'changed');
+      }
+    },
+  };
+}
+
 export const FILMS: Record<string, () => Film> = {};
-for (const id of Object.keys(CHALLENGE)) FILMS[id] = () => challenge(id as keyof typeof CHALLENGE);
+for (const id of Object.keys(CHALLENGE)) FILMS[id] = () => (setTwo(id) ? guess : challenge)(id as keyof typeof CHALLENGE);
+for (const id of Object.keys(CHANGED)) FILMS[id] = () => whatChanged(id as ChangeId);
 for (const id of Object.keys(TRAINS)) FILMS[id] = () => trains(id as keyof typeof TRAINS);
 for (const id of Object.keys(BLUEPRINT)) FILMS[id] = () => blueprint(id as keyof typeof BLUEPRINT);
 
@@ -632,7 +819,7 @@ const api = {
     const el = sheet(1280, 720);
     const c = el.getContext('2d')!;
     backdrop(c, series, 1280, 720);
-    const id: BuildId = series === 'challenge' ? 'castle' : series === 'trains' ? 'pyramid' : 'bp4';
+    const id: BuildId = series === 'challenge' ? 'castle' : series === 'trains' ? 'pyramid' : series === 'changed' ? 'house' : 'bp4';
     const cam = cameraOf(id);
     const left = lang === 'ar';
     c.drawImage(table(640, 640).draw({ bricks: BUILDS[id], count: 99, angle: cam.angle, tilt: cam.tilt, zoom: 0.98 }), left ? 10 : 630, 40);
@@ -645,7 +832,12 @@ const api = {
     return el.toDataURL('image/png');
   },
   /** What cards.js needs to know about the builds. */
-  facts: () => ({ BUILDS, CHALLENGE, TRAINS, SERIES, BRAND, BLUEPRINT, BLUEPRINT_SAY, TRAINS_LABEL }),
+  facts: () => ({ BUILDS, CHALLENGE, TRAINS, SERIES, BRAND, BLUEPRINT, BLUEPRINT_SAY, TRAINS_LABEL, CHANGED, CHANGED_SAY, SETS }),
+  /** A "What changed?" picture for the cards: round 0 or 1, or the build before any change. */
+  spot(id: ChangeId, round: 0 | 1 | null, w: number, h: number) {
+    const bricks = round === null ? BUILDS[id] : changed(id, round);
+    return table(w, h).draw({ bricks, count: 99, ...cameraOf(id) }).toDataURL('image/png');
+  },
   views(id: BuildId, kind: 'top' | 'front' | 'side', lang: Lang) {
     const el = sheet(640, 660);
     viewCard(el.getContext('2d')!, lang, id, kind, 4, 4, 620, { u: scaleFor(id, 620) });

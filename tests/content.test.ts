@@ -1,10 +1,13 @@
-import { BUILDS, type BuildId } from '../content/builds';
+import { BUILDS, CHANGES, changed, type BuildId, type ChangeId } from '../content/builds';
+import { CHIPS, SETS } from '../content/words';
+import { POSTS } from '../content/posts';
 import { collides, fills, holds } from '@/game/build3d';
 import { KIND_SIZES } from '@/game/catalogue';
 import { hasStuds, heightOf, topOf, type Brick } from '@/domain/challenges';
 import { fourWay, views } from '@/game/workshop';
 
-const all = Object.entries(BUILDS) as [BuildId, Brick[]][];
+const after = (Object.keys(CHANGES) as ChangeId[]).flatMap((id) => ([0, 1] as const).map((r): [string, Brick[]] => [`${id} after change ${r + 1}`, changed(id, r)]));
+const all: [string, Brick[]][] = [...Object.entries(BUILDS), ...after];
 
 /** Studs where the top of one piece meets a foot of another. */
 function gripped(a: Brick, b: Brick): boolean {
@@ -45,7 +48,7 @@ describe('content builds', () => {
     }
   });
 
-  test.each(['firetruck', 'penguin', 'castle', 'dhow'] as BuildId[])('%s is exactly 20 pieces', (id) => {
+  test.each(SETS.flatMap((x) => x.challenge) as BuildId[])('%s is exactly 20 pieces', (id) => {
     expect(BUILDS[id]).toHaveLength(20);
   });
 
@@ -56,9 +59,26 @@ describe('content builds', () => {
     expect(fourWay(BUILDS.butterfly).total).toBeGreaterThan(0);
   });
 
-  test.each(['bp1', 'bp2', 'bp3', 'bp4'] as BuildId[])('every piece of %s shows in at least one of its three pictures', (id) => {
+  test.each(SETS.flatMap((x) => x.blueprint) as BuildId[])('every piece of %s shows in at least one of its three pictures', (id) => {
     const v = views(BUILDS[id]);
     const colours = new Set([...v.top.values(), ...v.front.values(), ...v.side.values()]);
     for (const b of BUILDS[id]) expect(colours.has(b.color)).toBe(true);
+  });
+
+  test('every word over a build belongs to a piece, and counting ends on the right number', () => {
+    for (const [id, c] of Object.entries(CHIPS)) expect({ id, n: c.from + c.say.length }).toEqual({ id, n: BUILDS[id as BuildId].length });
+  });
+
+  test('every video has one post, on its own Sunday, Tuesday or Thursday', () => {
+    expect(POSTS.map((p) => p.id).sort()).toEqual(SETS.flatMap((s) => Object.values(s).flat()).sort());
+    expect(new Set(POSTS.map((p) => p.day)).size).toBe(POSTS.length);
+    for (const p of POSTS) {
+      const day = new Date(`${p.day}T12:00Z`).getUTCDay();
+      expect({ id: p.id, day }).toEqual({ id: p.id, day: { challenge: 0, trains: 2, blueprint: 4, changed: 4 }[p.series] });
+    }
+  });
+
+  test('no brick maker is named in any post', () => {
+    expect(JSON.stringify(POSTS)).not.toMatch(/lego|ليغو|ليجو/i);
   });
 });
