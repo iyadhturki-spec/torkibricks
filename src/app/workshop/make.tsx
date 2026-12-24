@@ -88,7 +88,10 @@ export default function MakeMission() {
           <IconButton icon="plus" label={t('game.shop.mine.more')} tone={draft.limit >= MAX_LIMIT ? "quiet" : "card"} onPress={() => setDraft((d) => ({ ...d, limit: Math.min(MAX_LIMIT, d.limit + 1) }))} testID="make-more" />
         </View>
       </Chunky>
-      <Builder3D key={draft.base} colors={['red']} sizes={[]} fixed={land} water={water} actors={actors} extras={extras} height={420} />
+      {/* This page scrolls, so the table gets a height of its own. */}
+      <View style={{ height: 600 }}>
+        <Builder3D key={draft.base} colors={['red']} sizes={[]} fixed={land} water={water} actors={actors} extras={extras} />
+      </View>
     </Screen>
   );
 }

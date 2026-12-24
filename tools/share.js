@@ -28,7 +28,6 @@ const MINE = [{ draft: { base: 'river', friend: 'torki', from: { x: 10, y: 6 }, 
   await page.evaluate(([model, mine]) => { localStorage.setItem('torkibricks:shelf.v1', JSON.stringify([model])); localStorage.setItem('torkibricks:mission.mine', JSON.stringify(mine)); }, [MODEL, MINE]);
   if (process.env.APP_LANG === 'ar') await tap('map-language');
   await tap('map-grownups');
-  await tap('skills-share');
   await page.waitForSelector('[data-testid="share-gate-ok"]');
   // The gate: a wrong answer does not open it.
   const box = page.locator('input:visible').first();
@@ -38,6 +37,7 @@ const MINE = [{ draft: { base: 'river', friend: 'torki', from: { x: 10, y: 6 }, 
   await page.screenshot({ path: path.join(out, `${tag}-gate.png`) });
   const sum = await page.evaluate(() => { const m = document.body.innerText.match(/(\d+)\s*×\s*(\d+)/); return Number(m[1]) * Number(m[2]); });
   await box.fill(String(sum)); await tap('share-gate-ok');
+  await tap('skills-share');
   await need('share-open', 'the right answer did not open the gate');
 
   // A kept build: code, scan square, and a replay that counts up to the last piece.

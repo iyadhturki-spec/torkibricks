@@ -1,27 +1,24 @@
-# TorkiBricks (working title)
+# TorkiBricks
 
-A brick game a child opens and plays alone: Brick Islands. Each island has a big model to
-finish, and each short game won adds one brick. Every game trains one skill (copying a model,
-visual memory, spotting differences, counting, position words, patterns), graded in small steps.
-Not affiliated with any brick maker.
+A 3D brick game a child opens and plays alone, in English and Arabic, on phones, tablets and in a browser.
+Made by an occupational therapist. No ads, no accounts, nothing leaves the device. Not affiliated with any brick maker.
 
-Status: playable preview in a browser (two islands, 24 levels, a weekly timed challenge).
-Game code is in `src/game` (levels are data in `src/game/levels.ts`), screens in `src/app/index.tsx`,
-`src/app/island`, `src/app/play`, `src/app/skills.tsx`. `tools/play.js` plays it in headless Chrome.
+## What is inside
 
-The earlier facilitator-led club version (below) is still in the code under `/club` but is on hold:
-the owner found it too complicated and wants solo play.
+| Part | Screen | Data and rules |
+|---|---|---|
+| Build with Torki: 13 big models, piece by piece | `/build` | `src/game/bigbuilds.ts`, `guide.ts` |
+| My worlds: six big lands, building tasks, ground tools, cars, night | `/world` | `quests.ts`, `ground.ts`, `shelf.ts` |
+| Adventures: five story worlds and seven rescue missions | `/adventures` | `story.ts`, `missions.ts` |
+| Puzzle islands: 72 short games | `/islands` | `levels.ts`, `engine.ts` |
+| Brick rain: pictures from falling bricks | `/pictures`, `/rain` | `pictures.ts`, `rain.ts` |
+| Workshop: harder challenges and a mission maker | `/workshop` | `workshop.ts`, `editor.ts` |
+| Real bricks: cards to build at home | `/real` | `src/domain/challenges.ts` |
+| Stickers, and the grown-ups corner behind a sum | `/stickers`, `/skills`, `/report`, `/share`, `/privacy` | `progress.ts`, `codes.ts` |
 
-## What it does today
-
-- Grown-up PIN, builders (nickname, Brickling avatar, age band, guardian consent), groups of 3 or 4
-- Six-part session: Hello, Plan, Build, Create, Tidy up, Goodbye
-- Build phase: job cards, step-by-step plan only the Engineer may see, automatic job swaps
-- One-tap notes on what a child did and how much help it took, with undo
-- End-of-session review, progress per builder (trends only after three sessions), level by peer vote
-- Word board for colour, size and position words
-- English and Arabic (right to left), ten original brick models drawn from data
-- All records stay on the device; deleting a builder deletes their records
+`src/game/next.ts` chooses what the first screen offers next. `src/game/open.ts` says what is open: one place may be left unwon.
+The 3D table is `src/game/three/scene.ts`; on phones it runs inside a web view (`Table3DDom.tsx`).
+The voice: `tools/voice/README.md`. The older club version for groups is still at `/club`, on hold.
 
 ## Run it
 
@@ -29,23 +26,15 @@ the owner found it too complicated and wants solo play.
     npx expo start --web     # browser
     npm test                 # unit tests
     npm run typecheck
-    npm run export:web       # static web build into dist/
+    npm run build:web        # web version into dist/, ready for offline play
 
-`tools/shoot.js` clicks through the whole flow in headless Chrome and saves screenshots.
-`tools/mkpreview.py dist out` makes the web build work when hosted in a sub-folder.
-
-## Layout
-
-- `src/domain` rules with no UI: job rotation, session phases, observations, models, isometric drawing
-- `src/data` storage (SQLite + SQLCipher on devices, localStorage on web) and PIN hashing
-- `src/state` the app store
-- `src/design` tokens, components, Brickling and brick art
-- `src/features`, `src/app` screens (Expo Router)
-- `src/i18n` English and Arabic text
+- `docs/TEST_BUILD.md`: the Android test file. `docs/WEB.md`: putting the web version online.
+- `docs/store/`: store text, pictures, privacy policy and the list of what is left before release.
+- `tools/*.js` play the game in headless Chrome against `dist/` served on port 4173. Each prints `no errors` when all is well.
+- `tools/storepics.js` takes the store pictures again. `tools/mkpreview.py dist out` makes a copy that works in a sub-folder.
 
 ## Not done yet
 
-- Encrypted storage is written but has never run on a real phone or tablet
-- Each child's own device joining by QR (needs a small relay server)
-- Store builds (EAS), icons and store listing, subscription
-- Academic Track (maths with bricks) is phase 2
+- A test with children, and on an iPhone or iPad
+- The store key, the store page and Google's closed test (see `docs/store/CHECKLIST.md`)
+- Encrypted storage for the club version has never run on a real device

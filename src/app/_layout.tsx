@@ -16,6 +16,7 @@ import { color } from '@/design';
 import { deviceLanguage, i18n, initI18n } from '@/i18n';
 import { setUpInstall } from '@/game/install';
 import { useGame } from '@/game/progress';
+import { hush } from '@/game/speak';
 import { pauseMusic, resumeMusic, setTune } from '@/game/sound';
 import { tuneFor } from '@/game/tunes';
 import { useApp } from '@/state';
@@ -69,7 +70,10 @@ export default function RootLayout() {
 
   // Every part of the game has its own tune.
   const path = usePathname();
-  useEffect(() => setTune(tuneFor(path)), [path]);
+  useEffect(() => {
+    setTune(tuneFor(path));
+    return hush;
+  }, [path]);
 
   const gameReady = useGame((s) => s.ready);
   const ready = fontsLoaded && hydrated && gameReady;

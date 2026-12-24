@@ -34,9 +34,11 @@ export interface ScreenProps {
   header?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   plain?: boolean;
+  /** A building screen: no page scrolling, and the content may use the whole width and height. */
+  stage?: boolean;
 }
 
-export function Screen({ children, scroll = true, footer, header, contentStyle, plain }: ScreenProps) {
+export function Screen({ children, scroll = true, footer, header, contentStyle, plain, stage }: ScreenProps) {
   const { rtl } = useT();
   const inner = (
     <View style={[styles.inner, contentStyle]}>{children}</View>
@@ -46,8 +48,10 @@ export function Screen({ children, scroll = true, footer, header, contentStyle, 
       <View style={[styles.root, { direction: rtl ? 'rtl' : 'ltr' }]}>
         {!plain && <Baseplate />}
         <SafeAreaView style={styles.safe}>
-          {header ? <View style={styles.bar}>{header}</View> : null}
-          {scroll ? (
+          {header ? <View style={[styles.bar, stage && styles.stageBar]}>{header}</View> : null}
+          {stage ? (
+            <View style={[styles.stage, contentStyle]}>{children}</View>
+          ) : scroll ? (
             <ScrollView
               style={styles.flex}
               contentContainerStyle={styles.scroll}
@@ -72,6 +76,8 @@ const styles = StyleSheet.create({
   bar: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: space.lg, paddingTop: space.sm },
   scroll: { flexGrow: 1, alignItems: 'center', paddingBottom: space.xxl },
   fixed: { alignItems: 'center' },
+  stageBar: { maxWidth: '100%', paddingHorizontal: space.md, paddingTop: 6 },
+  stage: { flex: 1, minHeight: 0, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm, gap: space.sm },
   inner: { width: '100%', maxWidth: MAX_WIDTH, paddingHorizontal: space.lg, paddingTop: space.md, gap: space.lg, flexGrow: 1 },
   footer: {
     width: '100%',

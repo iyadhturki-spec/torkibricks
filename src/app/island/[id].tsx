@@ -2,10 +2,10 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { BrickView, Button, Chunky, color, Header, Icon, Screen, space, tone, Txt } from '@/design';
+import { BrickView, Button, Chunky, Header, Screen, space, tone, Txt } from '@/design';
 import { getIsland } from '@/game/levels';
 import { doneOnIsland, isOpen, useGame } from '@/game/progress';
-import { Stars } from '@/game/ui/Stars';
+import { StepTile } from '@/game/ui/StepTile';
 import { useT } from '@/i18n';
 
 export default function Island() {
@@ -63,31 +63,7 @@ export default function Island() {
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'center' }}>
         {island.levels.map((level) => {
-          const won = stars[level.id] ?? 0;
-          const open = isOpen(stars, level.id);
-          const current = open && !won;
-          return (
-            <Chunky
-              key={level.id}
-              tone={!open ? 'quiet' : current ? island.tone : 'card'}
-              depth="lg"
-              onPress={open ? () => router.push(`/play/${level.id}` as Href) : undefined}
-              testID={`level-${level.n}`}
-              style={{ width: 132, minHeight: 132 }}
-              faceStyle={{ padding: space.sm, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-              {open ? (
-                <Txt variant="title" tint={current ? tint.onFace : color.ink} center>
-                  {level.n}
-                </Txt>
-              ) : (
-                <Icon name="lock" size={30} tint={color.inkFaint} />
-              )}
-              <Txt variant="label" tint={!open ? color.inkFaint : current ? tint.onFace : color.inkSoft} center>
-                {t(`game.kinds.${level.kind}`)}
-              </Txt>
-              {won ? <Stars count={won} size={20} /> : <View style={{ height: 20 }} />}
-            </Chunky>
-          );
+          return <StepTile key={level.id} n={level.n} label={t(`game.kinds.${level.kind}`) as string} open={isOpen(stars, level.id)} won={stars[level.id] ?? 0} face={island.tone} onPress={() => router.push(`/play/${level.id}` as Href)} testID={`level-${level.n}`} basis={104} />;
         })}
       </View>
     </Screen>

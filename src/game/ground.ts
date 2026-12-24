@@ -21,6 +21,14 @@ export interface Ground {
 }
 export const NO_GROUND: Ground = { paint: {}, high: {} };
 
+/** The ground a land starts with. The town has a round road already, so its cars drive from the first moment. */
+export function startGround(landId: string): Ground {
+  if (landId !== 'town') return NO_GROUND;
+  const paint: Ground['paint'] = {};
+  for (let x = 7; x <= 24; x++) for (let y = 7; y <= 24; y++) if (x < 9 || x > 22 || y < 9 || y > 22) paint[`${x},${y}`] = 'road';
+  return { paint, high: {} };
+}
+
 interface Spot {
   x: number;
   y: number;
@@ -126,4 +134,59 @@ export function gather(stand: (x: number, y: number) => number | null, at: Spot,
     }
   }
   return out;
+}
+
+export interface Car {
+  x: number;
+  y: number;
+  layer: number;
+  /** The way it is going. */
+  dx: number;
+  dy: number;
+}
+
+/** Every stud a car can drive on, with its height: painted road that nothing stands on. */
+export function roadSpots(ground: Ground, land: Brick[], busy: (x: number, y: number) => boolean): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const [k, kind] of Object.entries(ground.paint)) {
+    if (kind !== 'road') continue;
+    const s = spotOf(k);
+    if (!busy(s.x, s.y)) out.set(k, heightAt(land, s.x, s.y) + (ground.high[k] ?? 0) * BRICK);
+  }
+  return out;
+}
+
+/** A car for every ten studs of road, three at most. */
+export const carsFor = (road: Map<string, number>) => Math.min(3, Math.floor(road.size / 10));
+
+/**
+ * One car goes one stud on. It keeps straight while it can, sometimes takes a side street, turns
+ * where the road ends, and waits when another car is in its way. A car whose road was built over
+ * moves to a free piece of road. Null when no road is left for it. `pick` is a number from 0 up to 1.
+ */
+export function drive(road: Map<string, number>, car: Car | null, taken: Spot[], pick: number): Car | null {
+  const full = new Set(taken.map(key));
+  const here = car ? road.get(key(car)) : undefined;
+  if (!car || here === undefined) {
+    const free = [...road.keys()].filter((k) => !full.has(k));
+    if (free.length === 0) return null;
+    const k = free[Math.floor(pick * free.length)];
+    return { ...spotOf(k), layer: road.get(k)!, dx: 0, dy: 1 };
+  }
+  // A car rolls up or down one brick at most.
+  const onRoad = (dx: number, dy: number, far = 1) => {
+    const h = road.get(key({ x: car.x + dx * far, y: car.y + dy * far }));
+    return h !== undefined && Math.abs(h - here) <= BRICK * far;
+  };
+  const right = [-car.dy, car.dx];
+  const left = [car.dy, -car.dx];
+  const back = [-car.dx, -car.dy];
+  const ahead = [car.dx, car.dy];
+  const side = pick < 0.08 ? right : pick > 0.92 ? left : null;
+  const ways = side && onRoad(side[0], side[1], 3) ? [side, ahead, right, left, back] : [ahead, right, left, back];
+  const way = ways.find(([dx, dy]) => onRoad(dx, dy));
+  if (!way) return { ...car, layer: here };
+  const next = { x: car.x + way[0], y: car.y + way[1] };
+  if (full.has(key(next))) return { ...car, layer: here };
+  return { ...next, layer: road.get(key(next))!, dx: way[0], dy: way[1] };
 }

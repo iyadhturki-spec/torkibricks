@@ -4,8 +4,10 @@ import { storage } from '@/data/storage';
 
 import { CHALLENGES } from '@/domain/challenges';
 
+import { BIG_BUILDS, GUIDED, starOf } from './bigbuilds';
 import { ISLANDS, LEVELS } from './levels';
 import { MISSIONS, RELAYS } from './missions';
+import { canOpen } from './open';
 import { PICTURES, type PictureTier } from './pictures';
 import { QUESTS } from './quests';
 import { SCENARIOS, type ShopType } from './workshop';
@@ -103,11 +105,12 @@ export function doneOnIsland(stars: Record<string, number>, islandId: string): n
   return island ? island.levels.filter((l) => stars[l.id]).length : 0;
 }
 
-/** A level opens when the one before it is won. */
+/** A level opens when the ones before it are won; one of them may be left for later. */
 export function isOpen(stars: Record<string, number>, levelId: string): boolean {
   const level = LEVELS.find((l) => l.id === levelId);
-  if (!level || level.n <= 1) return true;
-  return Boolean(stars[`${level.island}-${level.n - 1}`]);
+  if (!level) return true;
+  const row = LEVELS.filter((l) => l.island === level.island).map((l) => l.id);
+  return canOpen(stars, row, row.indexOf(levelId));
 }
 
 /** Everything that can be won, with the skill it trains: island games, story scenes (planning) and brick pictures (eye and hand). */
@@ -121,6 +124,7 @@ export const SKILL_ITEMS: { id: string; skill: Skill }[] = [
   ...QUESTS.map((q) => ({ id: `quest-${q.id}`, skill: 'spatial' as Skill })),
   ...SCENARIOS.map((s) => ({ id: `shop-${s.id}`, skill: SHOP_SKILL[s.type] })),
   ...PICTURES.map((p) => ({ id: `pic-${p.id}`, skill: 'motor' as Skill })),
+  ...GUIDED.map((g) => ({ id: starOf(g), skill: 'spatial' as Skill })),
   ...CHALLENGES.map((c) => ({ id: `real-${c.id}`, skill: 'motor' as Skill })),
 ];
 
@@ -139,7 +143,8 @@ export function skillSummary(stars: Record<string, number>): { skill: Skill; won
 /** Stickers: one for each finished island, story world and step of the brick pictures, and one for building with real bricks. Earned, never bought. */
 export type Sticker = { id: string; kind: 'island'; island: string; earned: boolean } | { id: string; kind: 'world'; world: StoryWorld; earned: boolean } | { id: string; kind: 'pictures'; tier: PictureTier; earned: boolean }
   | { id: string; kind: 'real'; earned: boolean }
-  | { id: string; kind: 'missions'; earned: boolean };
+  | { id: string; kind: 'missions'; earned: boolean }
+  | { id: string; kind: 'builds'; earned: boolean };
 
 /** Real builds needed for the real-bricks sticker. */
 export const REAL_GOAL = 5;
@@ -151,6 +156,7 @@ export function stickers(stars: Record<string, number>): Sticker[] {
     ...WORLDS.map((world) => ({ id: `world-${world}`, kind: 'world' as const, world, earned: all(STORY.filter((s) => s.world === world).map((s) => `story-${s.id}`)) })),
     ...([1, 2, 3] as const).map((tier) => ({ id: `pictures-${tier}`, kind: 'pictures' as const, tier, earned: all(PICTURES.filter((p) => p.tier === tier).map((p) => `pic-${p.id}`)) })),
     { id: 'real', kind: 'real' as const, earned: CHALLENGES.filter((c) => stars[`real-${c.id}`]).length >= REAL_GOAL },
+    { id: 'builds', kind: 'builds' as const, earned: all(BIG_BUILDS.map(starOf)) },
     { id: 'missions', kind: 'missions' as const, earned: all(MISSIONS.map((m) => `mission-${m.id}`)) },
   ];
 }

@@ -2,6 +2,7 @@
 // question, then wins it by tapping the right answers. Checks the sticker book and skills page.
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
 const path = require('path');
+const gate = require('./gate');
 const out = process.env.OUT || path.join(__dirname, 'shots');
 const base = process.env.BASE || 'http://localhost:4173';
 const lang = process.env.APP_LANG || 'en';
@@ -16,11 +17,11 @@ const kinds = (process.env.KINDS || 'takeaway,times,half,measure,shape,rotate,mi
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   const vis = (id) => page.locator(`[data-testid="${id}"]:visible`).first();
   await page.goto(base);
-  await page.waitForSelector('[data-testid="island-space"]', { timeout: 20000 });
+  await page.waitForSelector('[data-testid="map-islands"]', { timeout: 20000 });
   if (lang === 'ar') await vis('map-language').click();
   for (const kind of kinds) {
     for (const tier of [1, 2, 3]) {
-      await vis('map-grownups').click();
+      await vis('map-grownups').click(); await gate(page);
       await vis(`practice-${kind}-${tier}`).click();
       await page.waitForSelector('[data-testid="option-right"]:visible');
       await page.waitForTimeout(300);
@@ -39,7 +40,7 @@ const kinds = (process.env.KINDS || 'takeaway,times,half,measure,shape,rotate,mi
       await page.waitForSelector('[data-testid="map-grownups"]:visible');
     }
   }
-  await vis('map-grownups').click();
+  await vis('map-grownups').click(); await gate(page);
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(out, `school-${lang}-skills.png`), fullPage: true });
   await vis('header-back').click();

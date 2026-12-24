@@ -12,7 +12,7 @@ import type { BrickColor } from '@/design/tokens';
 /** One brick is as tall as three plates. */
 export const BRICK = 3;
 
-export type PieceKind = 'brick' | 'plate' | 'tile' | 'slope' | 'round' | 'arch' | 'panel' | 'window' | 'door' | 'fence';
+export type PieceKind = 'brick' | 'plate' | 'tile' | 'slope' | 'round' | 'arch' | 'panel' | 'window' | 'door' | 'fence' | 'wheel';
 
 export interface Brick {
   id: string;
@@ -29,7 +29,7 @@ export interface Brick {
   face?: 0 | 1 | 2 | 3;
 }
 
-const HEIGHTS: Record<PieceKind, number> = { brick: 3, plate: 1, tile: 1, slope: 3, round: 3, arch: 3, panel: 6, window: 6, door: 9, fence: 3 };
+const HEIGHTS: Record<PieceKind, number> = { brick: 3, plate: 1, tile: 1, slope: 3, round: 3, arch: 3, panel: 6, window: 6, door: 9, fence: 3, wheel: 3 };
 /** Pieces with a smooth top: nothing can be pressed onto them. */
 const SMOOTH: PieceKind[] = ['tile', 'slope', 'fence'];
 /** Whether a piece has studs on top for the next piece to grip. */

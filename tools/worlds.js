@@ -19,7 +19,7 @@ const ids = Object.keys(builds);
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   const shot = async (name) => { await page.screenshot({ path: path.join(out, `${tag}${WORLD}-${name}.png`) }); };
   await page.goto(base);
-  await page.waitForSelector(`[data-testid="story-${ids[0]}"]`, { timeout: 20000 });
+  await page.waitForSelector('[data-testid="map-adventures"]', { timeout: 20000 }); await page.locator('[data-testid="map-adventures"]:visible').first().click(); await page.waitForSelector(`[data-testid="story-${ids[0]}"]`, { timeout: 20000 });
   await page.waitForTimeout(600); await shot('00-map');
   await page.locator(`[data-testid="story-${ids[0]}"]:visible`).first().click();
   for (const id of ids) {

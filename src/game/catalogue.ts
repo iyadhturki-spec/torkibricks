@@ -1,7 +1,7 @@
 /** The parts catalogue: every kind of piece the child can pick, and the sizes it comes in ([short side, long side]). */
 import type { PieceKind } from '@/domain/challenges';
 
-export const KINDS: PieceKind[] = ['brick', 'plate', 'tile', 'slope', 'round', 'arch', 'panel', 'window', 'door', 'fence'];
+export const KINDS: PieceKind[] = ['brick', 'plate', 'tile', 'slope', 'round', 'arch', 'panel', 'window', 'door', 'fence', 'wheel'];
 
 export const KIND_SIZES: Record<PieceKind, [number, number][]> = {
   brick: [
@@ -60,4 +60,5 @@ export const KIND_SIZES: Record<PieceKind, [number, number][]> = {
     [1, 2],
     [1, 4],
   ],
+  wheel: [[1, 2]],
 };

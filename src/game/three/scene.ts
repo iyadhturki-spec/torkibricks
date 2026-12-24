@@ -40,6 +40,8 @@ export interface Actor {
   small?: boolean;
   /** Hops (or rolls) to its new place when it changes by one cell, instead of jumping there. */
   moves?: boolean;
+  /** How long one step takes, in milliseconds. Left out: a quick hop. */
+  pace?: number;
 }
 
 export interface Pointed {
@@ -59,6 +61,8 @@ export interface SceneEvents {
   canDrag?: (brickId: string) => boolean;
   onDragMove?: (brickId: string, hit: Pointed | null) => void;
   onDragEnd?: (brickId: string, hit: Pointed | null) => void;
+  /** While places are marked (setGuides): the marked place nearest to the finger, or -1 when none is near. */
+  onGuide?: (index: number) => void;
   /** The middle of the view moved: where on the table it is now, and how far the camera stands. */
   onView?: (view: { x: number; y: number; distance: number }) => void;
 }
@@ -127,6 +131,7 @@ function glowing(m: THREE.Material): THREE.Material {
   }
   return g;
 }
+const guideLine = new THREE.LineBasicMaterial({ color: ui.ink, depthTest: false, transparent: true, opacity: 0.85 });
 const haloMaterial = new THREE.MeshBasicMaterial({
   color: 0xffffff,
   side: THREE.BackSide,
@@ -217,6 +222,12 @@ function makeBrick(shape: Shape, look: 'solid' | 'ghost' | 'picked', lite = fals
       for (const sx of [-1, 1]) lay(cached(`wp${high}`, () => new THREE.BoxGeometry(0.22, high - UNIT_H * 2, 0.5).translate(0, high / 2, 0)), sx * (long / 2 - 0.13));
       lay(cached(`wg${long}x${high}`, () => new THREE.BoxGeometry(long - 0.4, high - UNIT_H * 2, 0.08).translate(0, high / 2, 0)), 0, 0, 0, plastic('#BFE8FF', ghost, true));
     }
+    group.add(turn);
+  } else if (kind === 'wheel') {
+    // A tyre with a pale hub, hanging under a small plate that grips like any other.
+    lay(block(long, UNIT_H, 1, 0, lite), 0, high - UNIT_H);
+    lay(cached('w-tyre', () => new THREE.CylinderGeometry(0.52, 0.52, 0.72, 28).rotateX(Math.PI / 2).translate(0, 0.52, 0)), 0, 0, 0, plastic('#2A2540', ghost));
+    lay(cached('w-hub', () => new THREE.CylinderGeometry(0.27, 0.27, 0.8, 20).rotateX(Math.PI / 2).translate(0, 0.52, 0)), 0, 0, 0, plastic('#E8E5F0', ghost));
     group.add(turn);
   } else if (kind === 'fence') {
     for (let i = 0; i < long; i++) lay(cached(`fp${high}`, () => new THREE.BoxGeometry(0.24, high, 0.24).translate(0, high / 2, 0)), i + 0.5 - long / 2);
@@ -791,12 +802,20 @@ export class BrickScene {
     {
       path: { x: number; y: number; layer: number }[];
       began: number;
+      /** Milliseconds for one step. */
+      pace?: number;
       done: () => void;
     }
   >();
   private lastSpark = 0;
   private landTop = 0;
   private ghost = new THREE.Group();
+  /** Guided building: the places where the piece in the hand may go. */
+  private guides = new THREE.Group();
+  private guideSpots: THREE.Vector3[] = [];
+  /** A finished model turns once around and hops for joy, from this moment. */
+  private party = 0;
+  private partyAngle = 0;
   private plate: THREE.Mesh;
   private ray = new THREE.Raycaster();
   private events: SceneEvents = {};
@@ -804,8 +823,15 @@ export class BrickScene {
   private tilt = 0.62;
   private distance = 23;
   private targetY = 2;
+  private swing: { from: number; to: number; began: number } | null = null;
   private frame = 0;
   private dirty = true;
+  /** For keepSmooth: how far the drawing was eased, and how long the last pictures took. */
+  private ease = 0;
+  private slow = 0;
+  private watched = 0;
+  private drawn = 0;
+  private lastDrawn = 0;
   private disposed = false;
   private pointers = new Map<number, { x: number; y: number }>();
   private dragStart: { x: number; y: number; moved: boolean } | null = null;
@@ -873,7 +899,7 @@ export class BrickScene {
     this.scene.add(studs);
     // Pieces are placed as on the small table; the whole lot is slid so the corners meet on a bigger one.
     this.world.position.set(-(size - PLATE) / 2, 0, -(size - PLATE) / 2);
-    this.world.add(this.scenery, this.terrain, this.ground, this.water, this.batch, this.bricks, this.ghost, this.actors, this.sparks);
+    this.world.add(this.scenery, this.terrain, this.ground, this.water, this.batch, this.bricks, this.ghost, this.guides, this.actors, this.sparks);
     this.scene.add(this.world);
     if (big) {
       // A big world opens close to its middle; the child travels from there.
@@ -1030,7 +1056,7 @@ export class BrickScene {
       mesh.userData.at = { x: a.x, y: a.y, layer: a.layer };
       if (a.moves && was && Math.abs(was.x - a.x) + Math.abs(was.y - a.y) === 1) {
         // One cell on: hop there instead of jumping.
-        this.walks.set(a.id, { path: [was, { x: a.x, y: a.y, layer: a.layer }], began: performance.now(), done: () => {} });
+        this.walks.set(a.id, { path: [was, { x: a.x, y: a.y, layer: a.layer }], began: performance.now(), pace: a.pace, done: () => {} });
       } else if (a.moves && was && (was.x !== a.x || was.y !== a.y)) {
         this.walks.delete(a.id);
         mesh.position.copy(this.actorPlace(a));
@@ -1069,6 +1095,60 @@ export class BrickScene {
   setGhost(shape: Shape | null) {
     this.ghost.clear();
     if (shape) this.ghost.add(makeBrick(shape, 'ghost'));
+    this.dirty = true;
+  }
+
+  /**
+   * Mark the places where a piece may go: the piece itself, see-through, with an outline that is
+   * drawn over everything, so a place behind the build is never lost. While places are marked a touch chooses one of them.
+   */
+  setGuides(list: Shape[]) {
+    this.guides.clear();
+    this.guideSpots = list.map((s) => new THREE.Vector3(s.x + s.w / 2 - this.size / 2, (s.z + heightOf(s) / 2) * UNIT_H, s.y + s.d / 2 - this.size / 2));
+    for (const s of list) {
+      const mark = makeBrick(s, 'ghost');
+      const high = heightOf(s) * UNIT_H;
+      const edges = new THREE.LineSegments(
+        cached(`g${s.w}x${high}x${s.d}`, () => new THREE.EdgesGeometry(new THREE.BoxGeometry(s.w - GAP, high, s.d - GAP).translate(0, high / 2, 0))),
+        guideLine,
+      );
+      edges.renderOrder = 10;
+      mark.add(edges);
+      this.guides.add(mark);
+    }
+    if (list.length > 0) this.seek(this.guideSpots);
+    this.dirty = true;
+  }
+
+  /** Turn the table when every marked place is on the far side, so the child does not have to look for it. */
+  private seek(spots: THREE.Vector3[]) {
+    const toward = (a: number) => Math.max(...spots.map((s) => s.x * Math.sin(a) + s.z * Math.cos(a)));
+    if (toward(this.angle) > -0.6) return;
+    const best = [-1, 1, 2].map((q) => this.angle + (q * Math.PI) / 2).sort((a, b) => toward(b) - toward(a))[0];
+    this.swing = { from: this.angle, to: best, began: performance.now() };
+  }
+
+  private nearestGuide(clientX: number, clientY: number): number {
+    let best = -1;
+    let near = Infinity;
+    this.placeCamera();
+    const r = this.canvas.getBoundingClientRect();
+    this.guideSpots.forEach((spot, i) => {
+      const v = spot.clone().project(this.camera);
+      const away = Math.hypot(r.left + ((v.x + 1) / 2) * r.width - clientX, r.top + ((1 - v.y) / 2) * r.height - clientY);
+      if (away < near) {
+        near = away;
+        best = i;
+      }
+    });
+    // Little fingers are not exact: a touch close to a place counts, and more so when there is only one.
+    return near < (this.guideSpots.length === 1 ? 130 : 80) ? best : -1;
+  }
+
+  /** The finished model shows itself from all sides and hops. */
+  celebrate() {
+    this.party = performance.now();
+    this.partyAngle = this.angle;
     this.dirty = true;
   }
 
@@ -1120,12 +1200,37 @@ export class BrickScene {
 
   private placeCamera() {
     // Step back on tall, narrow screens so the whole plate stays in view.
-    const reach = this.distance * Math.max(1, 1.35 / this.camera.aspect);
+    const reach = this.distance * Math.max(1, 1.2 / this.camera.aspect);
     const flat = Math.cos(this.tilt) * reach;
     const { x, y } = this.focus;
     this.camera.position.set(x + Math.sin(this.angle) * flat, this.targetY + Math.sin(this.tilt) * reach, y + Math.cos(this.angle) * flat);
     this.camera.lookAt(x, this.targetY, y);
     this.camera.updateMatrixWorld();
+  }
+
+  /**
+   * Keeps the table smooth on a slow tablet: when moving pictures come slowly for a while, it draws a little less finely.
+   * Step 1: fewer dots. Step 2: smaller shadows. Step 3: shadows follow at every third picture.
+   */
+  private keepSmooth(): void {
+    const now = performance.now();
+    const gap = now - this.lastDrawn;
+    this.lastDrawn = now;
+    if (this.ease === 3) this.renderer.shadowMap.needsUpdate = ++this.drawn % 3 === 0;
+    // A long gap is a rest between two moves, not a slow picture.
+    if (gap > 400 || this.ease === 3) return;
+    this.slow = this.slow * 0.95 + gap * 0.05;
+    if (++this.watched < 40 || this.slow < 45) return;
+    this.ease += 1;
+    this.watched = 0;
+    this.slow = 0;
+    if (this.ease === 1) this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 1.25));
+    if (this.ease === 2) {
+      this.sun.shadow.mapSize.set(1024, 1024);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    if (this.ease === 3) this.renderer.shadowMap.autoUpdate = false;
   }
 
   private loop = () => {
@@ -1150,14 +1255,14 @@ export class BrickScene {
       const now = performance.now();
       for (const [id, w] of [...this.walks]) {
         const mesh = this.actors.children.find((c) => c.userData.actorId === id);
-        const t = (now - w.began) / HOP_MS;
+        const t = (now - w.began) / (w.pace ?? HOP_MS);
         const i = Math.min(Math.floor(t), w.path.length - 2);
         const f = Math.min(1, t - i);
         if (mesh) {
           const a = this.actorPlace(w.path[i]);
           const b = this.actorPlace(w.path[i + 1]);
           mesh.position.lerpVectors(a, b, f);
-          if (mesh.userData.kind === 'truck') {
+          if (mesh.userData.kind === 'truck' || mesh.userData.kind === 'car') {
             // Wheels stay on the road, nose points where it drives.
             if (a.x !== b.x || a.z !== b.z) mesh.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
           } else if (!mesh.userData.glides) mesh.position.y += Math.sin(f * Math.PI) * 0.55;
@@ -1189,6 +1294,27 @@ export class BrickScene {
       this.dirty = true;
     }
     this.lastSpark = performance.now();
+    if (this.swing) {
+      const t = Math.min(1, (performance.now() - this.swing.began) / 500);
+      this.angle = this.swing.from + (this.swing.to - this.swing.from) * (1 - (1 - t) ** 3);
+      if (t >= 1) this.swing = null;
+      this.dirty = true;
+    }
+    if (this.guides.children.length > 0) {
+      // A slow, soft breath: "here".
+      const size = 1 + Math.sin(performance.now() / 300) * 0.025;
+      for (const g of this.guides.children) g.scale.set(size, 1, size);
+      this.dirty = true;
+    }
+    if (this.party > 0) {
+      const t = (performance.now() - this.party) / 4200;
+      const hop = t < 0.45 ? Math.abs(Math.sin((t / 0.45) * Math.PI * 3)) * 1.1 : 0;
+      this.batch.position.y = this.bricks.position.y = t < 1 ? hop : 0;
+      const ease = Math.min(1, t);
+      this.angle = this.partyAngle + Math.PI * 2 * ease * ease * (3 - 2 * ease);
+      if (t >= 1) this.party = 0;
+      this.dirty = true;
+    }
     // Fire flickers and cars drive up and down their road.
     const clock = performance.now() / 1000;
     for (const actor of this.actors.children) {
@@ -1205,6 +1331,7 @@ export class BrickScene {
       } else if (kind === 'car') {
         const home = actor.userData.home as THREE.Vector3;
         const sway = actor.userData.sway as number;
+        if (this.walks.has(actor.userData.actorId as string)) continue;
         const target = home.z + (sway ? Math.sin(clock * 1.6 + actor.id) * sway : 0);
         if (Math.abs(actor.position.z - target) > 0.002) {
           // Ease towards the target, so a stopped car rolls gently back to its place.
@@ -1215,6 +1342,7 @@ export class BrickScene {
     }
     if (!this.dirty) return;
     this.dirty = false;
+    this.keepSmooth();
     this.placeCamera();
     // Characters always look at the child; vehicles keep to their road.
     for (const actor of this.actors.children) {
@@ -1317,6 +1445,7 @@ export class BrickScene {
         return;
       }
       if (start.moved) {
+        this.swing = null;
         this.angle -= (e.clientX - before.x) * 0.008;
         this.tilt = Math.max(0.2, Math.min(1.35, this.tilt + (e.clientY - before.y) * 0.006));
         this.dirty = true;
@@ -1332,6 +1461,10 @@ export class BrickScene {
         this.dragStart = null;
         if (drag?.active) {
           this.events.onDragEnd?.(drag.id, e.type === 'pointerup' ? this.pick(e.clientX, e.clientY, drag.id) : null);
+          return;
+        }
+        if (start && !start.moved && e.type === 'pointerup' && this.guideSpots.length > 0) {
+          this.events.onGuide?.(this.nearestGuide(e.clientX, e.clientY));
           return;
         }
         if (start && !start.moved && e.type === 'pointerup') this.events.onTap?.(this.pick(e.clientX, e.clientY));

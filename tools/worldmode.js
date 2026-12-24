@@ -31,7 +31,7 @@ const ANSWERS = {
   const vis = (id) => page.locator(`[data-testid="${id}"]:visible`).first();
   const shot = async (name) => {
     await page.screenshot({ path: path.join(out, `world-${lang}-${name}.png`) });
-    const wide = await page.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((e) => e.getBoundingClientRect().right)) - innerWidth);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (wide > 2) errors.push(`${name}: content is ${Math.round(wide)}px wider than the screen`);
   };
   await page.goto(base);

@@ -124,9 +124,12 @@ describe('Build games', () => {
 });
 
 describe('Progress', () => {
-  it('opens levels one at a time and counts pieces', () => {
+  it('opens levels in turn, lets a child leave one behind, and counts pieces', () => {
     expect(isOpen({}, 'space-1')).toBe(true);
-    expect(isOpen({}, 'space-2')).toBe(false);
+    expect(isOpen({}, 'space-2')).toBe(true);
+    expect(isOpen({}, 'space-3')).toBe(false);
+    expect(isOpen({ 'space-2': 1 }, 'space-3')).toBe(true);
+    expect(isOpen({ 'space-2': 1 }, 'space-4')).toBe(false);
     expect(isOpen({ 'space-1': 2 }, 'space-2')).toBe(true);
     expect(doneOnIsland({ 'space-1': 2, 'ocean-1': 3 }, 'space')).toBe(1);
     expect(skillSummary({ 'space-1': 3 }).find((s) => s.skill === 'spatial')?.won).toBe(1);
@@ -208,7 +211,7 @@ describe('School islands, practice and rewards', () => {
 
   it('gives a sticker only for a finished island, world or picture set', () => {
     expect(stickers({}).filter((s: { earned: boolean }) => s.earned)).toEqual([]);
-    expect(stickers({})).toHaveLength(16);
+    expect(stickers({})).toHaveLength(17);
     const real = Object.fromEntries(['tower', 'stairs', 'tree', 'boat', 'camel'].map((id) => [`real-${id}`, 3]));
     expect(stickers(real).find((s: { id: string }) => s.id === 'real').earned).toBe(true);
     expect(stickers({ 'real-tower': 3 }).find((s: { id: string }) => s.id === 'real').earned).toBe(false);

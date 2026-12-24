@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import type { Brick } from '@/domain/challenges';
 import { Brickling, Button, Chunky, color, IconButton, Screen, space, Torki, Txt } from '@/design';
@@ -8,11 +8,13 @@ import { storage } from '@/data/storage';
 import { MINE_KEY, mineIndex, readMine, toMission } from '@/game/editor';
 import { begin, chaserAt, getMission, missionAfter, missionStars, step, type Mission } from '@/game/missions';
 import { useGame } from '@/game/progress';
-import { cheer, click, nope, splash, thud } from '@/game/sound';
+import { hurray } from '@/game/hurray';
+import { click, nope, splash, thud } from '@/game/sound';
 import { heightAt } from '@/game/story';
 import { Builder3D } from '@/game/ui/Builder3D';
 import { clock } from '@/game/ui/format';
 import { Stars } from '@/game/ui/Stars';
+import { HearButton } from '@/game/ui/HearButton';
 import { useT } from '@/i18n';
 
 export default function MissionRoute() {
@@ -51,6 +53,8 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
   const own = mineIndex(mission.id);
   const [built, setBuilt] = useState<Brick[]>(mission.loose ?? []);
   const [run, setRun] = useState(() => begin(mission));
+  // On a phone the goal needs the whole width, so the button goes under it.
+  const narrow = useWindowDimensions().width < 600;
   const [phase, setPhase] = useState<Phase>(mission.auto ? 'count' : 'plan');
   const [count, setCount] = useState(3);
   const [ms, setMs] = useState(0);
@@ -101,7 +105,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
         return Boolean(h);
       };
       if (show('win', 'confetti')) {
-        cheer();
+        hurray();
         const total = now();
         const got = missionStars(mission, { bumps: next.bumps, ms: total, used: live.current.built.length - loose });
         live.current.ms = total;
@@ -156,6 +160,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
 
   return (
     <Screen
+      stage
       header={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <IconButton icon="close" label={t('common.close')} onPress={leave} testID="mission-close" />
@@ -194,9 +199,10 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
           </View>
         </Chunky>
       ) : (
-        <Chunky tone={phase === 'bumped' ? 'warn' : 'card'} faceStyle={{ padding: space.md, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md }}>
-          <Torki size={64} pose={phase === 'bumped' ? 'listen' : 'point'} />
-          <View style={{ flex: 1, minWidth: 180 }}>
+        <Chunky tone={phase === 'bumped' ? 'warn' : 'card'} faceStyle={{ padding: space.sm, flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'stretch' : 'center', gap: space.sm }}>
+          <View style={{ flex: narrow ? undefined : 1, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Torki size={52} pose={phase === 'bumped' ? 'listen' : 'point'} />
+          <View style={{ flex: 1 }}>
             <Txt variant="bodyBold" testID="mission-goal">
               {phase === 'bumped' ? t('game.mission.oops') : own < 0 ? t(`game.mission.goals.${mission.id}`) : t('game.shop.mine.goal')}
             </Txt>
@@ -209,10 +215,12 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
               </Txt>
             ) : null}
           </View>
-          {phase === 'plan' ? <Button label={t('game.mission.go')} iconEnd="play" tone="go" size="lg" onPress={() => setPhase('run')} testID="mission-go" /> : null}
-          {phase === 'bumped' ? <Button label={t('game.mission.retry')} iconEnd="play" tone="ink" size="lg" onPress={again} testID="mission-retry" /> : null}
+          {phase !== 'bumped' && phase !== 'count' && own < 0 ? <HearButton text={t(`game.mission.goals.${mission.id}`) as string} /> : null}
+          </View>
+          {phase === 'plan' ? <Button label={t('game.mission.go')} iconEnd="play" tone="go" size={narrow ? 'md' : 'lg'} center={narrow} onPress={() => setPhase('run')} testID="mission-go" /> : null}
+          {phase === 'bumped' ? <Button label={t('game.mission.retry')} iconEnd="play" tone="ink" size={narrow ? 'md' : 'lg'} center={narrow} onPress={again} testID="mission-retry" /> : null}
           {phase === 'count' ? (
-            <Txt variant="display" tint={color.go} testID="mission-count">
+            <Txt variant="display" center={narrow} tint={color.go} testID="mission-count">
               {count > 0 ? count : ''}
             </Txt>
           ) : null}
@@ -230,8 +238,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
         blocked={actors}
         effect={effect}
         onChange={setBuilt}
-        locked={phase === 'won'}
-        height={440}
+        finished={phase === 'won'}
       />
     </Screen>
   );

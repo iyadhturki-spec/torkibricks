@@ -2,9 +2,11 @@ import { useMemo } from 'react';
 import Svg, { Ellipse, G, Polygon, Rect } from 'react-native-svg';
 
 import { topOf, type Brick } from '@/domain/challenges';
-import { bounds, drawOrder, HEIGHT, openStuds, project, UNIT } from '@/domain/iso';
+import { bounds, drawOrder, openStuds, project, UNIT } from '@/domain/iso';
 
-import { brick as brickColors, color } from '../tokens';
+import { facesOf } from '@/domain/faces';
+
+import { brick as brickColors, color, isClear } from '../tokens';
 
 export interface BrickViewProps {
   items: { brick: Brick; isNew: boolean; ghost?: boolean }[];
@@ -63,19 +65,13 @@ export function BrickView({ items, dimOld = true, width = '100%', height = 240, 
         const right = tintOf(base.dark);
         const stud = tintOf(base.stud);
         const zt = topOf(b);
-        const A = project(b.x, b.y, zt);
-        const B = project(b.x + b.w, b.y, zt);
-        const C = project(b.x + b.w, b.y + b.d, zt);
-        const D = project(b.x, b.y + b.d, zt);
-        const Bb = project(b.x + b.w, b.y, b.z);
-        const Cb = project(b.x + b.w, b.y + b.d, b.z);
-        const Db = project(b.x, b.y + b.d, b.z);
         const outline = ghost ? { stroke: color.inkFaint, strokeWidth: 1.2, strokeDasharray: '4 3', strokeLinejoin: 'round' as const } : isNew && dimOld ? { stroke: color.ink, strokeWidth: 1.4, strokeLinejoin: 'round' as const } : {};
+        const paint = { top, left, right, inside: mix(right, color.ink, 0.35), pane: ghost ? top : faded ? mix('#BFE8FF', color.paper, 0.5) : '#CDEBFF', tyre: ghost ? top : faded ? mix('#2A2540', color.paper, 0.62) : '#2A2540' };
         return (
-          <G key={b.id}>
-            <Polygon points={pts([D, C, Cb, Db])} fill={left} {...outline} />
-            <Polygon points={pts([C, B, Bb, Cb])} fill={right} {...outline} />
-            <Polygon points={pts([A, B, C, D])} fill={top} {...outline} />
+          <G key={b.id} opacity={isClear(b.color) && !ghost ? 0.72 : 1}>
+            {facesOf(b).map((f, i) => (
+              <Polygon key={i} points={pts(f.at.map(([x, y, z]) => project(x, y, z)))} fill={paint[f.paint]} {...(f.paint === 'inside' || f.paint === 'pane' ? {} : outline)} />
+            ))}
             {openStuds(b, all).map(([sx, sy]) => {
               const c = project(sx + 0.5, sy + 0.5, zt);
               return (

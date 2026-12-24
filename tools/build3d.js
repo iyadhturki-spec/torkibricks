@@ -40,7 +40,7 @@ const tag = process.env.TAG || '';
   const p = await at(6, 6, 2); await page.mouse.move(p.x - 200, p.y + 60); await page.mouse.down(); await page.mouse.move(p.x, p.y - 40, { steps: 8 }); await page.mouse.up();
   await shot('04-free-orbit');
   // Drag the loose green brick with the pointer to a new place.
-  await tap('b3d-view-left');
+  await tap('b3d-view-right');
   const bricksBefore = await page.evaluate(() => localStorage.getItem('torkibricks:world.v3.meadow'));
   const g = JSON.parse(bricksBefore).find((b) => b.color === 'green');
   const from = await at(g.x - 10 + g.w / 2, g.y - 10 + g.d / 2, 1); const to = await at(2.5, 9.5, 0);
@@ -50,12 +50,12 @@ const tag = process.env.TAG || '';
   console.log('dragged green from', g.x, g.y, 'to', g2.x, g2.y);
   await shot('04c-dragged');
   await page.goBack(); await page.waitForTimeout(400);
-  if (!(await page.locator('[data-testid="island-space"]:visible').count())) await page.goBack();
+  if (!(await page.locator('[data-testid="map-islands"]:visible').count())) await page.goBack();
 
   // Level 1 by hand: the little tower, on a fresh game.
   off = 0;
-  await page.waitForSelector('[data-testid="island-space"]:visible');
-  await tap('island-space'); await tap('level-1');
+  await page.waitForSelector('[data-testid="map-islands"]:visible');
+  await tap('map-islands'); await tap('island-space'); await tap('level-1');
   await page.waitForSelector('[data-testid="b3d-canvas"]');
   await page.waitForTimeout(800);
   const steps = [['green', '2x4', 5, 5, 0, false], ['red', '2x2', 5, 5, 1, false], ['yellow', '2x2', 5, 5, 2, false], ['blue', '2x2', 5, 5, 3, false], ['white', '1x2', 5, 5, 4, false]];

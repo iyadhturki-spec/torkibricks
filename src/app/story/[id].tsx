@@ -6,10 +6,12 @@ import type { Brick } from '@/domain/challenges';
 import { BrickView, Brickling, Torki, Button, Chunky, color, IconButton, Screen, space, Txt } from '@/design';
 import { matchedCount, matchesGoal } from '@/game/build3d';
 import { useGame } from '@/game/progress';
-import { cheer, click, siren, splash, thud } from '@/game/sound';
+import { hurray } from '@/game/hurray';
+import { click, siren, splash, thud } from '@/game/sound';
 import { findPath, getScene, heightAt, helperPath, landOf, STORY, truckStart, type HelperKind } from '@/game/story';
 import { Builder3D } from '@/game/ui/Builder3D';
 import { Stars } from '@/game/ui/Stars';
+import { HearButton } from '@/game/ui/HearButton';
 import { useT } from '@/i18n';
 
 export default function Story() {
@@ -53,7 +55,7 @@ function StoryScene({ id }: { id: string }) {
     if (!scene?.truck || truck || !matchesGoal(built, scene.truck)) return;
     const spot = truckStart(built);
     const start = helperPath(scene, [], spot) ? spot : scene.helper!.at;
-    cheer();
+    hurray();
     setTruck({ ...start, layer: heightAt(scene.land, start.x, start.y) });
     setBuilt([]);
     setTable((n) => n + 1);
@@ -172,7 +174,7 @@ function StoryScene({ id }: { id: string }) {
       return;
     }
     if (last) setArrived(last);
-    cheer();
+    hurray();
     win(`story-${scene.id}`, 3);
     setTimeout(() => setDone(true), 900);
   };
@@ -183,6 +185,7 @@ function StoryScene({ id }: { id: string }) {
 
   return (
     <Screen
+      stage
       header={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <IconButton icon="close" label={t('common.close')} onPress={leave} testID="story-close" />
@@ -230,13 +233,13 @@ function StoryScene({ id }: { id: string }) {
         <Chunky
           tone="card"
           faceStyle={{
-            padding: space.md,
+            padding: space.sm,
             flexDirection: 'row',
             alignItems: 'center',
             gap: space.md,
           }}
         >
-          {helperKind ? <Brickling tint={HELPER_LOOK[helperKind].card} size={48} mood="calm" /> : <Torki size={64} />}
+          {helperKind ? <Brickling tint={HELPER_LOOK[helperKind].card} size={44} mood="calm" /> : <Torki size={52} />}
           <View style={{ flex: 1 }}>
             <Txt variant="bodyBold" testID="story-goal">
               {t(`game.story.${stage}.${scene.id}`)}
@@ -250,22 +253,23 @@ function StoryScene({ id }: { id: string }) {
                 : t('game.story.rule')}
             </Txt>
           </View>
+          <HearButton text={t(`game.story.${stage}.${scene.id}`) as string} />
           {scene.truck && !truck ? (
             <View
               style={{
-                width: 120,
+                width: 104,
                 backgroundColor: color.paperDeep,
                 borderRadius: 18,
                 padding: space.xs,
                 direction: 'ltr',
               }}
             >
-              <BrickView items={scene.truck.map((brick) => ({ brick, isNew: false }))} dimOld={false} height={96} />
+              <BrickView items={scene.truck.map((brick) => ({ brick, isNew: false }))} dimOld={false} height={72} />
             </View>
           ) : null}
         </Chunky>
       )}
-      <Builder3D key={table} scenery={scene.world} colors={scene.colors} sizes={scene.sizes} fixed={land} water={scene.water} actors={actors} blocked={blocked} walk={walk} onWalkDone={onWalkDone} onChange={setBuilt} locked={Boolean(walk)} height={440} />
+      <Builder3D key={table} scenery={scene.world} colors={scene.colors} sizes={scene.sizes} fixed={land} water={scene.water} actors={actors} blocked={blocked} walk={walk} onWalkDone={onWalkDone} onChange={setBuilt} locked={Boolean(walk)} finished={done} />
     </Screen>
   );
 }

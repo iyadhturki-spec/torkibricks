@@ -23,6 +23,7 @@ function Art({ sticker }: { sticker: Sticker }) {
     );
   }
   if (sticker.kind === 'real') return <Torki pose="dance" size={104} />;
+  if (sticker.kind === 'builds') return <Torki pose="thumb" size={104} />;
   if (sticker.kind === 'missions') return <Torki pose="cheer" size={104} />;
   const last = PICTURES.filter((p) => p.tier === sticker.tier).slice(-1)[0];
   return last ? <PictureThumb picture={last} cell={11} /> : null;
@@ -34,7 +35,7 @@ export default function Stickers() {
   const stars = useGame((s) => s.stars);
   const list = stickers(stars);
   const name = (s: Sticker) =>
-    s.kind === 'island' ? t(`game.islands.${s.island}`) : s.kind === 'world' ? t(`game.story.worlds.${s.world}.title`) : s.kind === 'real' ? t('game.real.title') : s.kind === 'missions' ? t('game.mission.title') : t(`game.pictures.tier${s.tier}`);
+    s.kind === 'island' ? t(`game.islands.${s.island}`) : s.kind === 'world' ? t(`game.story.worlds.${s.world}.title`) : s.kind === 'real' ? t('game.real.title') : s.kind === 'builds' ? t('game.guide.title') : s.kind === 'missions' ? t('game.mission.title') : t(`game.pictures.tier${s.tier}`);
 
   return (
     <Screen header={<Header title={t('game.stickers.title') as string} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}>
@@ -52,7 +53,7 @@ export default function Stickers() {
             depth="lg"
             round="xl"
             testID={`sticker-${s.id}${s.earned ? '-won' : ''}`}
-            style={{ width: 164 }}
+            style={{ width: 156 }}
             faceStyle={{ padding: space.md, alignItems: 'center', justifyContent: 'space-between', gap: space.sm, minHeight: 190 }}>
             <View style={{ height: 110, alignItems: 'center', justifyContent: 'center', opacity: s.earned ? 1 : 0.18 }}>
               <Art sticker={s} />

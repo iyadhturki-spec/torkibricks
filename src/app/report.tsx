@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 
 import { Button, Chunky, color, Header, Screen, space, Torki, Txt } from '@/design';
+import { AdultGate } from '@/features/AdultGate';
 import { report, type Stage, stickers, useGame } from '@/game/progress';
 import { useT } from '@/i18n';
 
@@ -12,7 +13,16 @@ const STAGE_TINT: Record<Stage, string> = { none: color.quietDeep, started: colo
  * A one-page record of play for a parent to print or send to a teacher or therapist.
  * It carries no name and nothing leaves the device unless the grown-up shares it.
  */
-export default function Report() {
+export default function ReportRoute() {
+  const { t } = useT();
+  return (
+    <AdultGate title={t('game.report.title') as string}>
+      <Report />
+    </AdultGate>
+  );
+}
+
+function Report() {
   const { t, language } = useT();
   const stars = useGame((s) => s.stars);
   const streak = useGame((s) => s.streak);

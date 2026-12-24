@@ -1,14 +1,25 @@
 import { router, type Href } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Chunky, color, Header, Screen, space, Toggle, Torki, Txt } from '@/design';
+import { Button, Chunky, color, Header, Screen, Sheet, space, Toggle, Torki, Txt } from '@/design';
+import { AdultGate } from '@/features/AdultGate';
 import { CHOICE_KINDS } from '@/game/engine';
 import { skillSummary, useGame } from '@/game/progress';
 import { SKILL_OF } from '@/game/types';
 import { useT } from '@/i18n';
 
 /** For grown-ups: what each game trains, in plain words, and a way to practise any game at any step. Never a required step. */
-export default function Skills() {
+export default function SkillsRoute() {
+  const { t } = useT();
+  return (
+    <AdultGate title={t('game.grownUps') as string}>
+      <Skills />
+    </AdultGate>
+  );
+}
+
+function Skills() {
   const { t } = useT();
   const stars = useGame((s) => s.stars);
   const quiet = useGame((s) => s.quiet);
@@ -16,6 +27,7 @@ export default function Skills() {
   const music = useGame((s) => s.music);
   const setMusicOn = useGame((s) => s.setMusicOn);
   const reset = useGame((s) => s.reset);
+  const [asking, setAsking] = useState(false);
 
   return (
     <Screen header={<Header title={t('game.grownUps') as string} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}>
@@ -29,6 +41,8 @@ export default function Skills() {
 
       <Button label={t('game.report.open')} icon="chart" size="lg" stretch onPress={() => router.push('/report' as Href)} testID="skills-report" />
       <Button label={t('game.share.title')} tone="card" size="lg" stretch onPress={() => router.push('/share' as Href)} testID="skills-share" />
+
+      <Button label={t('game.privacy.title')} icon="lock" tone="card" size="lg" stretch onPress={() => router.push('/privacy' as Href)} testID="skills-privacy" />
 
       {skillSummary(stars).map(({ skill, won, total }) => {
         const kinds = CHOICE_KINDS.filter((k) => SKILL_OF[k] === skill);
@@ -96,7 +110,19 @@ export default function Skills() {
           {t('game.skills.privacy')}
         </Txt>
       </Chunky>
-      <Button label={t('game.skills.reset')} icon="trash" tone="quiet" center onPress={reset} testID="skills-reset" />
+      <Button label={t('game.skills.reset')} icon="trash" tone="quiet" center onPress={() => setAsking(true)} testID="skills-reset" />
+      <Sheet
+        visible={asking}
+        title={t('game.skills.reset') as string}
+        body={t('game.skills.resetBody') as string}
+        confirmLabel={t('game.skills.resetYes') as string}
+        confirmTone="stop"
+        onClose={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          reset();
+        }}
+      />
     </Screen>
   );
 }

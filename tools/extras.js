@@ -1,6 +1,7 @@
 // Checks the real-bricks mode, the parent report and the music switch in headless Chrome.
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
 const path = require('path');
+const gate = require('./gate');
 const out = process.env.OUT || path.join(__dirname, 'shots');
 const base = process.env.BASE || 'http://localhost:4173';
 const lang = process.env.APP_LANG || 'en';
@@ -13,7 +14,7 @@ const lang = process.env.APP_LANG || 'en';
   const vis = (id) => page.locator(`[data-testid="${id}"]:visible`).first();
   const shot = async (name) => { await page.waitForTimeout(400); await page.screenshot({ path: path.join(out, `extras-${lang}-${name}.png`) }); };
   await page.goto(base);
-  await page.waitForSelector('[data-testid="island-space"]', { timeout: 20000 });
+  await page.waitForSelector('[data-testid="map-islands"]', { timeout: 20000 });
   if (lang === 'ar') await vis('map-language').click();
   await vis('map-real').click();
   await shot('real-menu');
@@ -26,7 +27,7 @@ const lang = process.env.APP_LANG || 'en';
   await shot('real-done');
   await vis('real-again').click();
   await vis('header-back').click();
-  await vis('map-grownups').click();
+  await vis('map-grownups').click(); await gate(page);
   await vis('skills-report').click();
   await page.waitForSelector('[data-testid="report-summary"]:visible');
   await shot('report');

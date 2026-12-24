@@ -6,10 +6,11 @@ import Svg, { G, Polygon, Rect } from 'react-native-svg';
 import { BRICK, topOf, type Brick } from '@/domain/challenges';
 import { brick as brickColors, BrickView, Button, Chunky, color, IconButton, Screen, space, Torki, Txt, type BrickColor } from '@/design';
 import { useGame } from '@/game/progress';
-import { cheer } from '@/game/sound';
+import { hurray } from '@/game/hurray';
 import { Builder3D } from '@/game/ui/Builder3D';
 import { Stars } from '@/game/ui/Stars';
 import { getScenario, lean, SCENARIOS, shopStars, stepProblem, suggested, views, type Scenario, type StepProblem } from '@/game/workshop';
+import { HearButton } from '@/game/ui/HearButton';
 import { useT } from '@/i18n';
 
 export default function WorkshopRoute() {
@@ -112,7 +113,7 @@ function Steps({ scenario }: { scenario: Scenario }) {
     const now = [...placed, id];
     setPlaced(now);
     if (now.length === goal.length) {
-      cheer();
+      hurray();
       const earned = shopStars(slips);
       win(`shop-${scenario.id}`, earned);
       setWon(earned);
@@ -169,6 +170,7 @@ function Steps({ scenario }: { scenario: Scenario }) {
                 {problem ? t(`game.shop.why.${problem}`) : t('game.shop.pick')}
               </Txt>
             </View>
+            <HearButton text={t(`game.shop.items.${scenario.id}.goal`) as string} />
             {placed.length > 0 ? <Button label={t('game.shop.again')} tone={stuck ? 'ink' : 'card'} onPress={again} testID="shop-again" /> : null}
           </View>
         </Chunky>
@@ -230,7 +232,7 @@ function Challenge({ scenario }: { scenario: Scenario }) {
   useEffect(() => {
     if (!result.done || once.current) return;
     once.current = true;
-    cheer();
+    hurray();
     const top = built.reduce((best, b) => (topOf(b) >= topOf(best) ? b : best), built[0]);
     setEffect({ key: Date.now(), kind: 'confetti', x: top?.x ?? 6, y: top?.y ?? 6, layer: top ? topOf(top) : 0 });
     const earned = shopStars(peeks);
@@ -246,6 +248,7 @@ function Challenge({ scenario }: { scenario: Scenario }) {
 
   return (
     <Screen
+      stage
       header={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <IconButton icon="close" label={t('common.close')} onPress={leave} testID="shop-close" />
@@ -280,9 +283,9 @@ function Challenge({ scenario }: { scenario: Scenario }) {
           </View>
         </Chunky>
       ) : (
-        <Chunky tone="card" faceStyle={{ padding: space.md, gap: space.sm }}>
+        <Chunky tone="card" faceStyle={{ padding: space.sm, gap: space.xs }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <Torki size={64} pose="point" />
+            <Torki size={48} pose="point" />
             <View style={{ flex: 1 }}>
               <Txt variant="bodyBold" testID="shop-goal">
                 {t(`game.shop.items.${scenario.id}.goal`)}
@@ -298,6 +301,7 @@ function Challenge({ scenario }: { scenario: Scenario }) {
                 </Txt>
               ) : null}
             </View>
+            <HearButton text={t(`game.shop.items.${scenario.id}.goal`) as string} />
           </View>
           {scenario.seesaw ? <Lean turn={turn} label={turn === 0 && built.length > 0 ? (t('game.shop.level') as string) : undefined} /> : null}
           {goalViews ? (
@@ -311,7 +315,7 @@ function Challenge({ scenario }: { scenario: Scenario }) {
             showing ? (
               <View style={{ alignItems: 'center', gap: space.sm }} testID="shop-model">
                 <View style={{ width: 220, direction: 'ltr' }}>
-                  <BrickView items={scenario.goal.map((brick) => ({ brick, isNew: false }))} dimOld={false} height={170} />
+                  <BrickView items={scenario.goal.map((brick) => ({ brick, isNew: false }))} dimOld={false} height={120} />
                 </View>
                 <Txt variant="label" tint={color.inkSoft}>
                   {t('game.shop.look')}
@@ -337,7 +341,7 @@ function Challenge({ scenario }: { scenario: Scenario }) {
           ) : null}
         </Chunky>
       )}
-      <Builder3D colors={scenario.colors} sizes={scenario.sizes} kinds={scenario.kinds} fixed={scenario.given} onTop={!!scenario.seesaw} locked={showing} effect={effect} onChange={setBuilt} height={420} />
+      <Builder3D colors={scenario.colors} sizes={scenario.sizes} kinds={scenario.kinds} fixed={scenario.given} onTop={!!scenario.seesaw} locked={showing} effect={effect} onChange={setBuilt} />
     </Screen>
   );
 }

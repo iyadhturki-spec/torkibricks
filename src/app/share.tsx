@@ -5,8 +5,9 @@ import { View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
 import { storage } from '@/data/storage';
-import { BrickView, Button, Chunky, color, Field, Header, Screen, space, Torki, Txt } from '@/design';
-import { buildCode, gateQuestion, missionCode, readBuild, readMission, tidy } from '@/game/codes';
+import { BrickView, Button, Chunky, color, Field, Header, Screen, space, Txt } from '@/design';
+import { AdultGate } from '@/features/AdultGate';
+import { buildCode, missionCode, readBuild, readMission, tidy } from '@/game/codes';
 import { kept, MINE_KEY, MINE_ROOM, readMine, type Mine } from '@/game/editor';
 import { SHELF_ROOM, type Model } from '@/game/shelf';
 import { useT } from '@/i18n';
@@ -92,12 +93,17 @@ function BuildCard({ model, n }: { model: Model; n: number }) {
 type Loaded = 'build' | 'mission' | 'missionUnproven' | 'bad' | 'shelfFull' | 'mineFull';
 
 /** For grown-ups: codes that carry a build or a mission to another device, and a replay of each kept build. */
-export default function Share() {
+export default function ShareRoute() {
   const { t } = useT();
-  const question = useMemo(() => gateQuestion(Math.floor(Math.random() * 1000)), []);
-  const [answer, setAnswer] = useState('');
-  const [open, setOpen] = useState(false);
-  const [wrong, setWrong] = useState(false);
+  return (
+    <AdultGate title={t('game.share.title') as string}>
+      <Share />
+    </AdultGate>
+  );
+}
+
+function Share() {
+  const { t } = useT();
   const [models, setModels] = useState<Model[]>([]);
   const [mine, setMine] = useState<Mine[]>([]);
   const [typed, setTyped] = useState('');
@@ -140,37 +146,6 @@ export default function Share() {
   };
 
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  if (!open) {
-    return (
-      <Screen header={<Header title={t('game.share.title') as string} onBack={leave} />}>
-        <Chunky tone="card" faceStyle={{ padding: space.lg, gap: space.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <Torki size={84} pose="stand" />
-            <Txt variant="bodyBold" style={{ flex: 1 }}>
-              {t('game.share.gate')}
-            </Txt>
-          </View>
-          <Field label={t('game.share.question', { a: question.a, b: question.b }) as string} value={answer} onChangeText={setAnswer} maxLength={3} />
-          {wrong ? (
-            <Txt variant="label" tint={color.stopDeep} testID="share-gate-wrong">
-              {t('game.share.gateWrong')}
-            </Txt>
-          ) : null}
-          <Button
-            label={t('game.share.enter')}
-            tone="go"
-            onPress={() => {
-              const ok = Number(answer.trim()) === question.answer;
-              setWrong(!ok);
-              setOpen(ok);
-            }}
-            testID="share-gate-ok"
-          />
-        </Chunky>
-      </Screen>
-    );
-  }
-
   const proven = mine.map((m, i) => ({ m, i })).filter((x) => x.m.proven);
   return (
     <Screen header={<Header title={t('game.share.title') as string} onBack={leave} />}>

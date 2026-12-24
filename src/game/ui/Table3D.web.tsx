@@ -29,7 +29,7 @@ function Arrow({ turn }: { turn: number }) {
  * new build back. In the phone app this part runs in a web view and Builder3D outside it, so
  * everything passed in must be plain data, and functions may only be top-level props.
  */
-export function Table3D({ bricks, drop, picked, mode, piece, spot: spotting, stampModel, full, onCommit, onPick, onNote, onSpot, onPhoto, locked, height, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, size = PLATE, night, photo, ground, onTop }: Table3DProps) {
+export function Table3D({ bricks, drop, picked, mode, piece, spot: spotting, stampModel, full, onCommit, onPick, onNote, onSpot, onPhoto, locked, height, fixed, water, actors, walk, onWalkDone, blocked, scenery, effect, size = PLATE, night, photo, ground, onTop, guides, onGuide, party }: Table3DProps) {
   const land3 = onTop ? landingOnTop : landing;
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -42,7 +42,7 @@ export function Table3D({ bricks, drop, picked, mode, piece, spot: spotting, sta
 
   // The scene's event handlers must always see the latest state.
   const land = fixed ?? NO_LAND;
-  const latest = { bricks, mode, piece, picked, locked, land, blocked, full, spotting, stampModel, onCommit, onPick, onNote, onSpot };
+  const latest = { bricks, mode, piece, picked, locked, land, blocked, full, spotting, stampModel, onCommit, onPick, onNote, onSpot, onGuide };
   const live = useRef(latest);
   live.current = latest;
   /** A piece may not land on a character, and it must grip. */
@@ -103,6 +103,7 @@ export function Table3D({ bricks, drop, picked, mode, piece, spot: spotting, sta
         const b = s.bricks.find((x) => x.id === s.picked);
         scene.setGhost(b && hit.brickId !== b.id ? land3([...s.land, ...s.bricks], b, hit, b.id, size) : null);
       },
+      onGuide: (i) => live.current.onGuide?.(i),
       onView: (v) => setView((old) => (Math.abs(old.x - v.x) + Math.abs(old.y - v.y) > 0.2 ? { x: v.x, y: v.y } : old)),
       onTap: (tapped: Pointed | null) => {
         const s = live.current;
@@ -205,6 +206,10 @@ export function Table3D({ bricks, drop, picked, mode, piece, spot: spotting, sta
   useEffect(() => {
     sceneRef.current?.setActors(actors ?? []);
   }, [actors]);
+  useEffect(() => sceneRef.current?.setGuides(guides ?? []), [guides]);
+  useEffect(() => {
+    if (party) sceneRef.current?.celebrate();
+  }, [party]);
   const effectKey = effect?.key;
   useEffect(() => {
     if (effect) sceneRef.current?.burst(effect, effect.kind);
@@ -283,10 +288,7 @@ export function Table3D({ bricks, drop, picked, mode, piece, spot: spotting, sta
         createElement('canvas', { ref: canvasRef, 'data-testid': 'b3d-canvas', style: { width: '100%', height: '100%', display: 'block', cursor: 'pointer' } })
       )}
       <View style={{ position: 'absolute', top: space.sm, left: space.sm, flexDirection: 'row', gap: space.sm }}>
-        <IconButton icon="undo" label={t('game.b3d.viewLeft')} onPress={() => sceneRef.current?.turn(-1)} testID="b3d-view-left" />
-        <View style={{ transform: [{ scaleX: -1 }] }}>
-          <IconButton icon="undo" label={t('game.b3d.viewRight')} onPress={() => sceneRef.current?.turn(1)} testID="b3d-view-right" />
-        </View>
+        <IconButton icon="orbit" label={t('game.b3d.viewRight')} onPress={() => sceneRef.current?.turn(1)} testID="b3d-view-right" />
       </View>
       {big && !failed ? (
         <>

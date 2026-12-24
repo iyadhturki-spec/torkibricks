@@ -15,7 +15,7 @@ import type { Spot } from './story';
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 /** The order is part of the code: only ever add to the end of these lists. */
 const COLORS: BrickColor[] = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'white', 'black', 'brown', 'pink', 'lime', 'teal', 'sand', 'sky', 'mint', 'lavender', 'peach', 'grey', 'clear', 'clearBlue', 'clearRed', 'clearYellow', 'clearGreen', 'clearOrange'];
-const KINDS: PieceKind[] = ['brick', 'plate', 'tile', 'slope', 'round', 'arch', 'panel', 'window', 'door', 'fence'];
+const KINDS: PieceKind[] = ['brick', 'plate', 'tile', 'slope', 'round', 'arch', 'panel', 'window', 'door', 'fence', 'wheel'];
 export const CODE_COLORS = COLORS;
 export const CODE_KINDS = KINDS;
 

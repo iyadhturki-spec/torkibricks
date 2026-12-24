@@ -15,8 +15,8 @@ const size = (process.env.SIZE || '900x1000').split('x').map(Number);
     await page.mouse.click(p.x, p.y); await page.waitForTimeout(450);
   };
   const built = () => page.evaluate(() => globalThis.__torkiScene.bricks ? globalThis.__torkiScene.bricks() : null);
-  // A brick is in the hand exactly when Remove can be pressed.
-  const inHand = async () => !(await vis('b3d-remove').isDisabled());
+  // A brick is in the hand exactly when Remove is on the screen.
+  const inHand = async () => (await vis('b3d-remove').count()) > 0;
   const expect = async (want, what) => { if ((await inHand()) !== want) errors.push(what); };
 
   await page.goto('http://localhost:4173/workshop/pt-star');

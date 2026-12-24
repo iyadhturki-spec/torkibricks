@@ -84,7 +84,7 @@ export function ChoiceGame({ rounds, aloud, onDone }: ChoiceGameProps) {
         <Txt variant="title" center testID="question">
           {question}
         </Txt>
-        <Button label={t('game.hear')} icon="chat" tone="card" center onPress={() => speak(question, language)} testID="hear" />
+        <Button label={t('game.hear')} icon="speaker" tone="card" center onPress={() => speak(question, language)} testID="hear" />
       </View>
 
       {round.show && (!round.hideMs || looking) ? (

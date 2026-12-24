@@ -30,9 +30,19 @@ export type IconName =
   | 'minus'
   | 'camera'
   | 'music'
-  | 'musicOff';
+  | 'musicOff'
+  | 'redo'
+  | 'orbit'
+  | 'hand'
+  | 'brush'
+  | 'box'
+  | 'bulb'
+  | 'speaker'
+  | 'book'
+  | 'sun'
+  | 'moon';
 
-const FLIP_IN_RTL: IconName[] = ['back', 'next', 'play', 'undo'];
+const FLIP_IN_RTL: IconName[] = ['back', 'next', 'play', 'undo', 'redo'];
 
 /** Hand-drawn icon set: thick round strokes on a 24 grid, to match the chunky type. */
 export function Icon({ name, size = 24, tint = color.ink }: { name: IconName; size?: number; tint?: string }) {
@@ -117,6 +127,26 @@ export function Icon({ name, size = 24, tint = color.ink }: { name: IconName; si
         </>
       )}
       {name === 'undo' && <Path d="M8 6 4 10l4 4M4 10h10a5 5 0 0 1 0 10h-3" {...s} />}
+      {name === 'redo' && <Path d="m16 6 4 4-4 4M20 10H10a5 5 0 0 0 0 10h3" {...s} />}
+      {name === 'orbit' && (
+        <>
+          <Path d="M12 4.5 17 7.3v5.4L12 15.5l-5-2.8V7.3L12 4.5ZM7 7.3l5 2.8 5-2.8M12 10.1v5.4" {...s} strokeWidth={2.1} />
+          <Path d="M4 14.5c-1 1.9 2.5 4.5 8 4.5 3 0 5.6-.7 7-1.700M16.3 15.700l3 1.4-1.2 3" {...s} />
+        </>
+      )}
+      {name === 'hand' && <Path d="M8 12.500V6.300a1.5 1.5 0 0 1 3 0V11M11 10.500V4.800a1.5 1.5 0 0 1 3 0v5.700M14 10.500V6.300a1.5 1.5 0 0 1 3 0v8.200c0 3.6-2 6-5.3 6-2.7 0-4-1.2-5.2-3.300l-2-3.500a1.5 1.5 0 0 1 2.5-1.500L8 13.5" {...s} strokeWidth={2.3} />}
+      {name === 'brush' && <Path d="M19.5 4.5 11 13M8 13.500a3 3 0 0 1 3 3c0 2.5-2 3.5-6.5 3.5 1.2-1 .8-2 1-3.500a2.7 2.7 0 0 1 2.5-3Z" {...s} />}
+      {name === 'box' && <Path d="M4 9h16v10H4V9ZM6 9V5.500h4V9M14 9V5.500h4V9M10 13.500h4" {...s} />}
+      {name === 'bulb' && <Path d="M9 16.500c-1.8-1.1-3-3-3-5.200a6 6 0 0 1 12 0c0 2.2-1.2 4.1-3 5.200v1.200H9v-1.200ZM10 20.500h4" {...s} />}
+      {name === 'speaker' && <Path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4v-5ZM15.500 9.300a4 4 0 0 1 0 5.400M18 6.800a7.500 7.500 0 0 1 0 10.400" {...s} />}
+      {name === 'book' && <Path d="M12 7c-2-1.6-4.5-2-8-2v13c3.5 0 6 .4 8 2 2-1.6 4.5-2 8-2V5c-3.5 0-6 .4-8 2Zm0 0v13" {...s} />}
+      {name === 'sun' && (
+        <>
+          <Circle cx="12" cy="12" r="4" {...s} />
+          <Path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.400M18.4 5.6 17 7M7 17l-1.4 1.4" {...s} />
+        </>
+      )}
+      {name === 'moon' && <Path d="M19.5 14.500A8 8 0 0 1 9.5 4.500a8 8 0 1 0 10 10Z" {...s} />}
       {name === 'globe' && (
         <>
           <Circle cx="12" cy="12" r="8.5" {...s} />

@@ -24,7 +24,8 @@ import {
 } from '@/game/pictures';
 import { useGame } from '@/game/progress';
 import { COLS, ROWS } from '@/game/rain';
-import { cheer, click, nope } from '@/game/sound';
+import { hurray } from '@/game/hurray';
+import { click, nope } from '@/game/sound';
 import { Glyph, PictureThumb, Slice } from '@/game/ui/RainBits';
 import { Stars } from '@/game/ui/Stars';
 import { useT } from '@/i18n';
@@ -77,7 +78,7 @@ function PictureGameScreen({ picture }: { picture: Picture }) {
     const was = seen.current;
     seen.current = { placed: state.placed.length, bounces: state.bounces, done: state.done };
     if (state.done && !was.done) {
-      cheer();
+      hurray();
       if (!own) win(`pic-${picture.id}`, pictureStars(state.mistakes));
       return;
     }
