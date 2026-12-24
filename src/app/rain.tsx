@@ -5,7 +5,8 @@ import { PanResponder, Platform, Pressable, useWindowDimensions, View } from 're
 import { storage } from '@/data/storage';
 import { Button, Torki, Chunky, color, Header, Screen, space, Txt } from '@/design';
 import { COLS, drop, fall, landingRow, ROWS, slide, start, stepMs, turn, type Rain } from '@/game/rain';
-import { cheer, click } from '@/game/sound';
+import { hurray } from '@/game/hurray';
+import { click } from '@/game/sound';
 import { Glyph, Slice } from '@/game/ui/RainBits';
 import { useT } from '@/i18n';
 
@@ -35,7 +36,7 @@ export default function BrickRain() {
   useEffect(() => {
     const id = state.piece?.id ?? seen.current.piece;
     if (state.layers > seen.current.layers) {
-      cheer();
+      hurray();
       setSum(state.lastSum);
       const hide = setTimeout(() => setSum(null), 2200);
       seen.current = { piece: id, layers: state.layers };

@@ -59,6 +59,10 @@ const TUNE_FILES = {
   rain: require('../../assets/sounds/music-rain.mp3'),
 } as const;
 
+const MUSIC_VOLUME = 0.22;
+/** While someone speaks, the music steps back. */
+const UNDER_VOICE = 0.06;
+let voiceOn = false;
 let musicOn = false;
 let tune: TuneName = 'map';
 let playing: TuneName | null = null;
@@ -68,6 +72,14 @@ export function setMusic(on: boolean) {
   musicOn = on;
   if (on) resumeMusic();
   else pauseMusic();
+}
+export function musicUnderVoice(on: boolean) {
+  voiceOn = on;
+  try {
+    if (music) music.volume = on ? UNDER_VOICE : MUSIC_VOLUME;
+  } catch {
+    // Music is a bonus.
+  }
 }
 export const isMusicOn = () => musicOn;
 
@@ -86,7 +98,7 @@ export function resumeMusic() {
       music?.remove();
       music = createAudioPlayer(TUNE_FILES[tune]);
       music.loop = true;
-      music.volume = 0.22;
+      music.volume = voiceOn ? UNDER_VOICE : MUSIC_VOLUME;
       playing = tune;
     }
     music.play();

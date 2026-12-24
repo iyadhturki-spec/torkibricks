@@ -22,10 +22,10 @@ const size = (process.env.SIZE || '390x844').split('x').map(Number);
   await vis('welcome-hear').click();
   await vis('welcome-start').click();
   await page.waitForSelector('[data-testid="b3d-canvas"]', { timeout: 20000 });
-  await vis('play-close').click();
+  await vis('guide-close').click();
   await page.waitForSelector('[data-testid="welcome"]:visible');
   // Win one counting game: the welcome should not come back.
-  await vis('island-desert').click(); await vis('level-1').click();
+  await vis('map-islands').click(); await vis('island-desert').click(); await vis('level-1').click();
   await page.waitForSelector('[data-testid="option-right"]:visible');
   for (let guard = 0; guard < 40 && !(await vis('win-title').count()); guard++) {
     const right = vis('option-right');
@@ -34,7 +34,7 @@ const size = (process.env.SIZE || '390x844').split('x').map(Number);
   }
   await page.waitForSelector('[data-testid="win-title"]:visible', { timeout: 8000 });
   await page.goto(base);
-  await page.waitForSelector('[data-testid="island-space"]');
+  await page.waitForSelector('[data-testid="map-islands"]');
   await page.waitForTimeout(800);
   if (await page.locator('[data-testid="welcome"]:visible').count()) errors.push('welcome still shows after a win');
   console.log(errors.length ? errors.join('\n') : 'welcome works');

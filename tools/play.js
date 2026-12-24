@@ -1,6 +1,7 @@
 // Plays the Brick Islands game in headless Chrome and takes screenshots.
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
 const path = require('path');
+const gate = require('./gate');
 const out = process.env.OUT || path.join(__dirname, 'shots');
 const base = process.env.BASE || 'http://localhost:4173';
 const lang = process.env.APP_LANG || 'en';
@@ -20,10 +21,10 @@ const island = process.env.ISLAND || 'space';
   const tap = async (id) => { await vis(id).click(); };
 
   await page.goto(base);
-  await page.waitForSelector('[data-testid="island-space"]', { timeout: 20000 });
+  await page.waitForSelector('[data-testid="map-islands"]', { timeout: 20000 });
   if (lang === 'ar') { await tap('map-language'); }
   await shot('00-map');
-  await tap(`island-${island}`);
+  await tap('map-islands'); await tap(`island-${island}`);
   await page.waitForSelector('[data-testid="level-1"]:visible');
   await shot('01-island');
   await tap('level-1');
@@ -51,10 +52,10 @@ const island = process.env.ISLAND || 'space';
   }
   await page.waitForSelector('[data-testid="level-1"]:visible');
   await shot('20-island-done');
-  await tap('header-back');
+  await tap('header-back'); await page.waitForTimeout(400); await tap('header-back');
   await page.waitForSelector('[data-testid="weekly-play"]:visible');
   await shot('21-map-after');
-  await tap('map-grownups');
+  await tap('map-grownups'); await gate(page);
   await shot('22-skills');
   console.log(errors.length ? errors.join('\n') : 'no console errors');
   await browser.close();

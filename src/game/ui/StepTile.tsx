@@ -13,7 +13,7 @@ export function StepTile({ n, label, open, won, face, onPress, testID, basis = 1
       onPress={open ? onPress : undefined}
       accessibilityLabel={`${n}. ${label}`}
       testID={testID}
-      style={{ flexGrow: 1, flexBasis: basis, maxWidth: 260 }}
+      style={{ flexGrow: 1, flexBasis: basis }}
       faceStyle={{ padding: space.sm, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 104 }}>
       <Txt variant="title" tint={ink} center>
         {n}

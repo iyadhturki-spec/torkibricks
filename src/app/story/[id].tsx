@@ -6,10 +6,12 @@ import type { Brick } from '@/domain/challenges';
 import { BrickView, Brickling, Torki, Button, Chunky, color, IconButton, Screen, space, Txt } from '@/design';
 import { matchedCount, matchesGoal } from '@/game/build3d';
 import { useGame } from '@/game/progress';
-import { cheer, click, siren, splash, thud } from '@/game/sound';
+import { hurray } from '@/game/hurray';
+import { click, siren, splash, thud } from '@/game/sound';
 import { findPath, getScene, heightAt, helperPath, landOf, STORY, truckStart, type HelperKind } from '@/game/story';
 import { Builder3D } from '@/game/ui/Builder3D';
 import { Stars } from '@/game/ui/Stars';
+import { HearButton } from '@/game/ui/HearButton';
 import { useT } from '@/i18n';
 
 export default function Story() {
@@ -53,7 +55,7 @@ function StoryScene({ id }: { id: string }) {
     if (!scene?.truck || truck || !matchesGoal(built, scene.truck)) return;
     const spot = truckStart(built);
     const start = helperPath(scene, [], spot) ? spot : scene.helper!.at;
-    cheer();
+    hurray();
     setTruck({ ...start, layer: heightAt(scene.land, start.x, start.y) });
     setBuilt([]);
     setTable((n) => n + 1);
@@ -172,7 +174,7 @@ function StoryScene({ id }: { id: string }) {
       return;
     }
     if (last) setArrived(last);
-    cheer();
+    hurray();
     win(`story-${scene.id}`, 3);
     setTimeout(() => setDone(true), 900);
   };
@@ -251,6 +253,7 @@ function StoryScene({ id }: { id: string }) {
                 : t('game.story.rule')}
             </Txt>
           </View>
+          <HearButton text={t(`game.story.${stage}.${scene.id}`) as string} />
           {scene.truck && !truck ? (
             <View
               style={{

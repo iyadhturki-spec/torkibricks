@@ -25,7 +25,7 @@ const tag = process.env.TAG || '';
     ['hill', [['2x4', 7, 6, 1], ['2x2', 4, 6, 1]]],
   ];
   await page.goto(base);
-  await page.waitForSelector('[data-testid="story-river"]', { timeout: 20000 });
+  await page.waitForSelector('[data-testid="map-adventures"]', { timeout: 20000 }); await page.locator('[data-testid="map-adventures"]:visible').first().click(); await page.waitForSelector('[data-testid="story-river"]', { timeout: 20000 });
   await shot('00-map');
   await tap('story-river');
   for (const [id, steps] of scenes) {

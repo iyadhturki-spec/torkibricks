@@ -37,6 +37,7 @@ export type IconName =
   | 'brush'
   | 'box'
   | 'bulb'
+  | 'speaker'
   | 'book'
   | 'sun'
   | 'moon';
@@ -137,6 +138,7 @@ export function Icon({ name, size = 24, tint = color.ink }: { name: IconName; si
       {name === 'brush' && <Path d="M19.5 4.5 11 13M8 13.500a3 3 0 0 1 3 3c0 2.5-2 3.5-6.5 3.5 1.2-1 .8-2 1-3.500a2.7 2.7 0 0 1 2.5-3Z" {...s} />}
       {name === 'box' && <Path d="M4 9h16v10H4V9ZM6 9V5.500h4V9M14 9V5.500h4V9M10 13.500h4" {...s} />}
       {name === 'bulb' && <Path d="M9 16.500c-1.8-1.1-3-3-3-5.200a6 6 0 0 1 12 0c0 2.2-1.2 4.1-3 5.200v1.200H9v-1.200ZM10 20.500h4" {...s} />}
+      {name === 'speaker' && <Path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4v-5ZM15.500 9.300a4 4 0 0 1 0 5.400M18 6.800a7.500 7.500 0 0 1 0 10.400" {...s} />}
       {name === 'book' && <Path d="M12 7c-2-1.6-4.5-2-8-2v13c3.5 0 6 .4 8 2 2-1.6 4.5-2 8-2V5c-3.5 0-6 .4-8 2Zm0 0v13" {...s} />}
       {name === 'sun' && (
         <>

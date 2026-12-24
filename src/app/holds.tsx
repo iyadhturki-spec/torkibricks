@@ -74,7 +74,7 @@ export default function Holds() {
         <View style={{ flex: 1, gap: space.sm }}>
           <Txt variant="bodyBold">{t('game.holds.body')}</Txt>
           <View style={{ alignSelf: 'flex-start' }}>
-            <Button label={t('game.hear')} icon="chat" tone="card" onPress={() => speak(said, language)} testID="holds-hear" />
+            <Button label={t('game.hear')} icon="speaker" tone="card" onPress={() => speak(said, language)} testID="holds-hear" />
           </View>
         </View>
       </View>

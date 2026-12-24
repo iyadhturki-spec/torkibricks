@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   bar: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: space.lg, paddingTop: space.sm },
   scroll: { flexGrow: 1, alignItems: 'center', paddingBottom: space.xxl },
   fixed: { alignItems: 'center' },
-  stageBar: { maxWidth: undefined, paddingHorizontal: space.md, paddingTop: 6 },
+  stageBar: { maxWidth: '100%', paddingHorizontal: space.md, paddingTop: 6 },
   stage: { flex: 1, minHeight: 0, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm, gap: space.sm },
   inner: { width: '100%', maxWidth: MAX_WIDTH, paddingHorizontal: space.lg, paddingTop: space.md, gap: space.lg, flexGrow: 1 },
   footer: {

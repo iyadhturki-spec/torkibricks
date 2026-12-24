@@ -5,7 +5,8 @@ import { View } from 'react-native';
 import { BrickView, Button, Chunky, color, Header, Screen, space, Torki, Txt } from '@/design';
 import { type Brick, bricksUpTo, getChallenge, type Part, partsList } from '@/domain/challenges';
 import { useGame } from '@/game/progress';
-import { cheer, click } from '@/game/sound';
+import { hurray } from '@/game/hurray';
+import { click } from '@/game/sound';
 import { Stars } from '@/game/ui/Stars';
 import { useT } from '@/i18n';
 
@@ -113,7 +114,7 @@ export default function RealBuild() {
           onPress={() => {
             if (last) {
               win(`real-${model.id}`, 3);
-              cheer();
+              hurray();
             } else click();
             setStep(step + 1);
           }}

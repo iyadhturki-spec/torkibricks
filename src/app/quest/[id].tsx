@@ -7,10 +7,11 @@ import { Button, Chunky, color, IconButton, Screen, space, Torki, Txt } from '@/
 import { useGame } from '@/game/progress';
 import { KINDS } from '@/game/catalogue';
 import { ALL_COLORS, ALL_SIZES, getQuest, QUESTS, type Quest } from '@/game/quests';
-import { cheer } from '@/game/sound';
+import { hurray } from '@/game/hurray';
 import { heightAt } from '@/game/story';
 import { Builder3D } from '@/game/ui/Builder3D';
 import { Stars } from '@/game/ui/Stars';
+import { HearButton } from '@/game/ui/HearButton';
 import { useT } from '@/i18n';
 
 export default function QuestRoute() {
@@ -48,7 +49,7 @@ function QuestScreen({ quest }: { quest: Quest }) {
   useEffect(() => {
     if (!progress.done || once.current) return;
     once.current = true;
-    cheer();
+    hurray();
     const top = built.reduce((best, b) => (b.z >= best.z ? b : best), built[0]);
     setEffect({ key: Date.now(), kind: 'confetti', x: top?.x ?? 6, y: top?.y ?? 6, layer: top ? topOf(top) : 0 });
     win(`quest-${quest.id}`, 3);
@@ -112,6 +113,7 @@ function QuestScreen({ quest }: { quest: Quest }) {
               {t('game.world.yourWay')}
             </Txt>
           </View>
+          <HearButton text={t(`game.world.quests.${quest.id}.goal`) as string} />
         </Chunky>
       )}
       <Builder3D scenery={quest.scenery} colors={ALL_COLORS} sizes={ALL_SIZES} kinds={KINDS} fixed={quest.land} water={quest.water} actors={actors} blocked={blocked} effect={effect} onChange={setBuilt} />

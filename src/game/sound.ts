@@ -131,6 +131,9 @@ const TUNE_FILES: Record<TuneName, number> = {
   rain: require('../../assets/sounds/music-rain.mp3'),
 };
 const MUSIC_VOLUME = 0.32;
+/** While someone speaks, the music steps back. */
+const UNDER_VOICE = 0.08;
+let voiceOn = false;
 let tune: TuneName = 'map';
 let musicOn = false;
 let player: HTMLAudioElement | null = null;
@@ -161,6 +164,10 @@ export function setMusic(on: boolean) {
   if (on) resumeMusic();
   else pauseMusic();
 }
+export function musicUnderVoice(on: boolean) {
+  voiceOn = on;
+  if (player) player.volume = on ? UNDER_VOICE : MUSIC_VOLUME;
+}
 export const isMusicOn = () => musicOn;
 
 export function pauseMusic() {
@@ -181,7 +188,7 @@ export function resumeMusic() {
       const file: unknown = TUNE_FILES[tune];
       player = new Audio(typeof file === 'string' ? file : Asset.fromModule(file as number).uri);
       player.loop = true;
-      player.volume = MUSIC_VOLUME;
+      player.volume = voiceOn ? UNDER_VOICE : MUSIC_VOLUME;
       playing = tune;
     }
     if (player.paused) void player.play().catch(() => undefined);

@@ -8,11 +8,13 @@ import { storage } from '@/data/storage';
 import { MINE_KEY, mineIndex, readMine, toMission } from '@/game/editor';
 import { begin, chaserAt, getMission, missionAfter, missionStars, step, type Mission } from '@/game/missions';
 import { useGame } from '@/game/progress';
-import { cheer, click, nope, splash, thud } from '@/game/sound';
+import { hurray } from '@/game/hurray';
+import { click, nope, splash, thud } from '@/game/sound';
 import { heightAt } from '@/game/story';
 import { Builder3D } from '@/game/ui/Builder3D';
 import { clock } from '@/game/ui/format';
 import { Stars } from '@/game/ui/Stars';
+import { HearButton } from '@/game/ui/HearButton';
 import { useT } from '@/i18n';
 
 export default function MissionRoute() {
@@ -101,7 +103,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
         return Boolean(h);
       };
       if (show('win', 'confetti')) {
-        cheer();
+        hurray();
         const total = now();
         const got = missionStars(mission, { bumps: next.bumps, ms: total, used: live.current.built.length - loose });
         live.current.ms = total;
@@ -210,6 +212,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
               </Txt>
             ) : null}
           </View>
+          {phase !== 'bumped' && phase !== 'count' && own < 0 ? <HearButton text={t(`game.mission.goals.${mission.id}`) as string} /> : null}
           {phase === 'plan' ? <Button label={t('game.mission.go')} iconEnd="play" tone="go" size="lg" onPress={() => setPhase('run')} testID="mission-go" /> : null}
           {phase === 'bumped' ? <Button label={t('game.mission.retry')} iconEnd="play" tone="ink" size="lg" onPress={again} testID="mission-retry" /> : null}
           {phase === 'count' ? (

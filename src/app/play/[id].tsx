@@ -6,7 +6,7 @@ import { BrickView, Button, Chunky, color, IconButton, Screen, space, Torki, Txt
 import { makeRounds, starsFor } from '@/game/engine';
 import { getIsland, getLevel, HANDS_CARDS, modelBricks, WEEKLY } from '@/game/levels';
 import { useGame } from '@/game/progress';
-import { cheer } from '@/game/sound';
+import { hurray } from '@/game/hurray';
 import { Build3DGame } from '@/game/ui/Build3DGame';
 import { ChoiceGame } from '@/game/ui/ChoiceGame';
 import { clock } from '@/game/ui/format';
@@ -46,7 +46,7 @@ function PlayLevel({ id }: { id: string }) {
   const finish = (mistakes: number, ms?: number) => {
     const stars = starsFor(mistakes);
     win(level.id, stars, isBuild ? ms : undefined);
-    cheer();
+    hurray();
     setResult({ stars, ms: isBuild ? ms : undefined });
   };
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));

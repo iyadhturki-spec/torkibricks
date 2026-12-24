@@ -79,7 +79,7 @@ export default function Home() {
             {t('game.welcome.body')}
           </Txt>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md }}>
-            <Button label={t('game.hear')} icon="chat" tone="card" onPress={() => speak(`${t('game.welcome.title')} ${t('game.welcome.body')}`, language)} testID="welcome-hear" />
+            <Button label={t('game.hear')} icon="speaker" tone="card" onPress={() => speak(`${t('game.welcome.title')} ${t('game.welcome.body')}`, language)} testID="welcome-hear" />
             <Button label={t('game.welcome.start')} iconEnd="play" tone="go" size="lg" onPress={() => router.push('/build/cake' as Href)} testID="welcome-start" />
           </View>
         </Chunky>

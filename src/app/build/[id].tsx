@@ -8,7 +8,8 @@ import { BrickView, Button, Chunky, color, Icon, IconButton, Screen, space, Tork
 import { BIG_BUILDS, getGuided, GUIDED, type Guided, piecesIn, starOf } from '@/game/bigbuilds';
 import { offer, places, resume, stepNow } from '@/game/guide';
 import { useGame } from '@/game/progress';
-import { cheer, click, nope, unclick } from '@/game/sound';
+import { hurray } from '@/game/hurray';
+import { click, nope, unclick } from '@/game/sound';
 import { Table3D } from '@/game/ui/Table3D';
 import type { Table3DProps } from '@/game/ui/Table3D.types';
 import { useT } from '@/i18n';
@@ -95,7 +96,7 @@ function GuidedBuild({ plan, start }: { plan: Guided; start: Set<string> }) {
     void storage.set(saveKey(plan.id), '[]');
     win(starOf(plan), 3);
     setTimeout(() => {
-      cheer();
+      hurray();
       const top = all.reduce((best, x) => (topOf(x) > topOf(best) ? x : best), all[0]);
       setEffect({ key: Date.now(), kind: 'confetti', x: top.x, y: top.y, layer: topOf(top) });
       setParty(Date.now());

@@ -6,7 +6,7 @@ import { storage } from '@/data/storage';
 import { fromLayers, type Brick } from '@/domain/challenges';
 import { brick as brickColors, Button, Header, IconButton, Screen, Sheet, space, Torki, Txt } from '@/design';
 import { GUIDED, piecesIn, starOf } from '@/game/bigbuilds';
-import { brushCells, brushed, BRUSHES, type Car, carsFor, drive, gather, GROUND_COLOR, groundLand, groundPaint, groundWater, NO_GROUND, roadSpots, type Brush, type Ground } from '@/game/ground';
+import { brushCells, brushed, BRUSHES, type Car, carsFor, drive, gather, GROUND_COLOR, groundLand, groundPaint, groundWater, NO_GROUND, roadSpots, startGround, type Brush, type Ground } from '@/game/ground';
 import { useGame } from '@/game/progress';
 import { SHELF_ROOM, toModel, type Model } from '@/game/shelf';
 import { KINDS } from '@/game/catalogue';
@@ -94,7 +94,7 @@ function World({ land }: { land: WorldLand }) {
     Promise.all([read(land), storage.get(groundKeyOf(land)), storage.get(nightKeyOf(land))])
       .catch(() => [[] as Brick[], null, null] as const)
       .then(([bricks, rawGround, rawNight]) => {
-        const g = rawGround ? (JSON.parse(rawGround) as Ground) : NO_GROUND;
+        const g = rawGround ? (JSON.parse(rawGround) as Ground) : startGround(land.id);
         built.current = bricks;
         setGround(g);
         setNight(rawNight === '1');
@@ -193,9 +193,9 @@ function World({ land }: { land: WorldLand }) {
 
   const erase = () => {
     void storage.set(keyOf(land), '[]');
-    void storage.set(groundKeyOf(land), JSON.stringify(NO_GROUND));
+    void storage.set(groundKeyOf(land), JSON.stringify(startGround(land.id)));
     built.current = [];
-    setGround(NO_GROUND);
+    setGround(startGround(land.id));
     setSaved([]);
     setRound(round + 1);
     setErasing(false);
@@ -258,7 +258,7 @@ function World({ land }: { land: WorldLand }) {
           </Txt>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          <Button label={t('game.hear')} icon="chat" tone="card" onPress={() => idea !== null && speak(ideas[idea], language)} testID="world-idea-hear" />
+          <Button label={t('game.hear')} icon="speaker" tone="card" onPress={() => idea !== null && speak(ideas[idea], language)} testID="world-idea-hear" />
           <Button label={t('game.world.ideaNext')} icon="bulb" tone="warn" onPress={newIdea} testID="world-idea-next" />
         </View>
       </Sheet>

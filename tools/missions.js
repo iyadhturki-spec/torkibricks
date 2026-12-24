@@ -25,8 +25,9 @@ const SOLUTIONS = {
   const vis = (id) => page.locator(`[data-testid="${id}"]:visible`).first();
   const shot = (name) => page.screenshot({ path: path.join(out, `mission-${lang}-${name}.png`) });
   await page.goto(base);
-  await page.waitForSelector('[data-testid="mission-duckling"]', { timeout: 20000 });
+  await page.waitForSelector('[data-testid="map-adventures"]', { timeout: 20000 });
   if (lang === 'ar') await vis('map-language').click();
+  await vis('map-adventures').click(); await vis('mission-duckling').waitFor();
   await vis('mission-duckling').scrollIntoViewIfNeeded(); await page.waitForTimeout(400); await shot('map');
 
   // A mission left alone: the rocks catch the monkey, the game says so kindly, and trying again works.
@@ -50,7 +51,7 @@ const SOLUTIONS = {
     await page.waitForTimeout(300); await shot(`${id}-won`);
     console.log(id, 'won');
   }
-  await page.goto(base); await page.waitForSelector('[data-testid="mission-duckling"]');
+  await page.goto(base); await page.waitForSelector('[data-testid="map-adventures"]');
   console.log(errors.length ? errors.join('\n') : 'no errors');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -353,6 +353,14 @@ export const en = {
       'TorkiBricks supports a trained facilitator running brick-based social skills groups. It is not a medical device and does not diagnose or treat any condition.',
   },
   game: {
+    praise: [
+      'You did it!',
+      'Wonderful building!',
+      'Well done, builder!',
+      'What a clever idea!',
+      'Look what you made!',
+      'Great work!',
+    ],
     home: {
       next: 'Play next',
       play: 'Play',
@@ -364,7 +372,15 @@ export const en = {
       real: 'With your own bricks',
       allWon: 'You did it all! Go and build something new.',
     },
-    privacy: { title: 'Privacy' },
+    privacy: {
+      title: 'Privacy',
+      stays: { title: 'Everything stays on this device', body: 'Stars, worlds and kept builds are saved on this phone, tablet or browser only. The app has no server and sends nothing to us or to anyone else.' },
+      none: { title: 'What is not in the app', body: 'No account, no ads, no purchases, no chat, no links to other places, and nothing that follows or measures your child.' },
+      child: { title: 'Your child', body: 'The game never asks for a name, an age, a photo, a voice or a place. The play report shows only which games were played on this device.' },
+      photo: { title: 'Pictures and codes', body: 'In a browser, the camera button saves a picture of the bricks in your own downloads. A code holds only the bricks of one build. You choose whether to give either to someone.' },
+      erase: { title: 'Erase everything', body: 'Use "Start again from zero" on the grown-ups page to erase stars, and the bin in a world to erase that world. Removing the app from the phone erases all of it.' },
+      made: { title: 'How it was made', body: 'The spoken voice and the music were made with computer voice and music tools. Torki does not listen, and he does not talk with your child. For a question, write to the address on the page of the app in the store.' },
+    },
     tagline: 'Build, think, play.',
     musicOn: 'Music: on',
     musicOff: 'Music: off',

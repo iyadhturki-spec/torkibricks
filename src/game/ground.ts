@@ -21,6 +21,14 @@ export interface Ground {
 }
 export const NO_GROUND: Ground = { paint: {}, high: {} };
 
+/** The ground a land starts with. The town has a round road already, so its cars drive from the first moment. */
+export function startGround(landId: string): Ground {
+  if (landId !== 'town') return NO_GROUND;
+  const paint: Ground['paint'] = {};
+  for (let x = 7; x <= 24; x++) for (let y = 7; y <= 24; y++) if (x < 9 || x > 22 || y < 9 || y > 22) paint[`${x},${y}`] = 'road';
+  return { paint, high: {} };
+}
+
 interface Spot {
   x: number;
   y: number;
