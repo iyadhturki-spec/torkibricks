@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import type { Brick } from '@/domain/challenges';
 import { Brickling, Button, Chunky, color, IconButton, Screen, space, Torki, Txt } from '@/design';
@@ -53,6 +53,8 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
   const own = mineIndex(mission.id);
   const [built, setBuilt] = useState<Brick[]>(mission.loose ?? []);
   const [run, setRun] = useState(() => begin(mission));
+  // On a phone the goal needs the whole width, so the button goes under it.
+  const narrow = useWindowDimensions().width < 600;
   const [phase, setPhase] = useState<Phase>(mission.auto ? 'count' : 'plan');
   const [count, setCount] = useState(3);
   const [ms, setMs] = useState(0);
@@ -197,7 +199,8 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
           </View>
         </Chunky>
       ) : (
-        <Chunky tone={phase === 'bumped' ? 'warn' : 'card'} faceStyle={{ padding: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <Chunky tone={phase === 'bumped' ? 'warn' : 'card'} faceStyle={{ padding: space.sm, flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'stretch' : 'center', gap: space.sm }}>
+          <View style={{ flex: narrow ? undefined : 1, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           <Torki size={52} pose={phase === 'bumped' ? 'listen' : 'point'} />
           <View style={{ flex: 1 }}>
             <Txt variant="bodyBold" testID="mission-goal">
@@ -213,10 +216,11 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
             ) : null}
           </View>
           {phase !== 'bumped' && phase !== 'count' && own < 0 ? <HearButton text={t(`game.mission.goals.${mission.id}`) as string} /> : null}
-          {phase === 'plan' ? <Button label={t('game.mission.go')} iconEnd="play" tone="go" size="lg" onPress={() => setPhase('run')} testID="mission-go" /> : null}
-          {phase === 'bumped' ? <Button label={t('game.mission.retry')} iconEnd="play" tone="ink" size="lg" onPress={again} testID="mission-retry" /> : null}
+          </View>
+          {phase === 'plan' ? <Button label={t('game.mission.go')} iconEnd="play" tone="go" size={narrow ? 'md' : 'lg'} center={narrow} onPress={() => setPhase('run')} testID="mission-go" /> : null}
+          {phase === 'bumped' ? <Button label={t('game.mission.retry')} iconEnd="play" tone="ink" size={narrow ? 'md' : 'lg'} center={narrow} onPress={again} testID="mission-retry" /> : null}
           {phase === 'count' ? (
-            <Txt variant="display" tint={color.go} testID="mission-count">
+            <Txt variant="display" center={narrow} tint={color.go} testID="mission-count">
               {count > 0 ? count : ''}
             </Txt>
           ) : null}

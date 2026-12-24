@@ -34,7 +34,7 @@ export default function RealMenu() {
                   round="xl"
                   onPress={() => router.push(`/real/${c.id}` as Href)}
                   testID={`real-${c.id}`}
-                  style={{ width: 168 }}
+                  style={{ width: 156 }}
                   faceStyle={{ padding: space.sm, alignItems: 'center', gap: 2 }}>
                   <View style={{ width: '100%', backgroundColor: color.card, borderRadius: 18, direction: 'ltr' }}>
                     <BrickView items={c.bricks.map((brick) => ({ brick, isNew: false }))} dimOld={false} height={110} />

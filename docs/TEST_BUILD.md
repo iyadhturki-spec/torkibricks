@@ -31,7 +31,7 @@ Write down anything that looks wrong or feels slow, with the name of the device.
 
 ## For whoever builds it (Claude or a developer)
 
-- Needs Java 17, Android SDK (platform 37, build tools 37, NDK 27.1.12297006, CMake 3.22.1).
+- Needs Java 17, Android SDK (platform `android-37.0`, build tools 37, NDK 27.1.12297006, CMake 3.22.1).
 - `npx expo prebuild -p android --clean`, then `./gradlew assembleRelease` in `android/`, with
   `-PreactNativeArchitectures=arm64-v8a,armeabi-v7a`. The file is in `android/app/build/outputs/apk/release/`.
 - Where `repo.reactnative.dev` is blocked, put Google's mirror of Maven Central first

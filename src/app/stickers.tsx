@@ -53,7 +53,7 @@ export default function Stickers() {
             depth="lg"
             round="xl"
             testID={`sticker-${s.id}${s.earned ? '-won' : ''}`}
-            style={{ width: 164 }}
+            style={{ width: 156 }}
             faceStyle={{ padding: space.md, alignItems: 'center', justifyContent: 'space-between', gap: space.sm, minHeight: 190 }}>
             <View style={{ height: 110, alignItems: 'center', justifyContent: 'center', opacity: s.earned ? 1 : 0.18 }}>
               <Art sticker={s} />
