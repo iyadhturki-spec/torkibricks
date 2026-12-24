@@ -1,4 +1,4 @@
-// The ground tools, calling friends, night and the photo button, in a fresh town world.
+// The ground tools, calling friends, night and the photo button, in a fresh world with empty ground.
 const { chromium } = require('playwright');
 const path = require('path');
 const out = path.join(__dirname, 'shots');
@@ -17,12 +17,12 @@ const tag = process.env.TAG || 'ground';
     await page.mouse.click(p.x, p.y); await page.waitForTimeout(350);
     return p;
   };
-  const read = (name) => page.evaluate((n) => JSON.parse(localStorage.getItem('torkibricks:world.v3.town' + n) || 'null'), name);
+  const read = (name) => page.evaluate((n) => JSON.parse(localStorage.getItem('torkibricks:world.v3.meadow' + n) || 'null'), name);
   const open = async () => {
     await page.goto('http://localhost:4173/');
     await page.waitForSelector('[data-testid="map-free"]', { timeout: 20000 });
     if (process.env.APP_LANG === 'ar' && !(await page.evaluate(() => document.body.innerText.includes('عوالمي')))) await tap('map-language');
-    await tap('map-free'); await tap('world-town');
+    await tap('map-free'); await tap('world-meadow');
     await page.waitForSelector('[data-testid="b3d-canvas"]'); await page.waitForTimeout(2000);
   };
   await open();
@@ -59,12 +59,12 @@ const tag = process.env.TAG || 'ground';
   await page.screenshot({ path: path.join(out, `${tag}-day.png`) });
   // Night, and a picture.
   await tap('world-night'); await page.waitForTimeout(500);
-  if ((await page.evaluate(() => localStorage.getItem('torkibricks:world.v3.town.night'))) !== '1') errors.push('night was not remembered');
+  if ((await page.evaluate(() => localStorage.getItem('torkibricks:world.v3.meadow.night'))) !== '1') errors.push('night was not remembered');
   await page.locator('[data-testid="b3d-canvas"]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(out, `${tag}-night.png`) });
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }).catch(() => null), tap('b3d-photo')]);
   console.log('photo', file ? file.suggestedFilename() : 'none');
-  if (!file || file.suggestedFilename() !== 'my-town.png') errors.push('the photo was not saved');
+  if (!file || file.suggestedFilename() !== 'my-meadow.png') errors.push('the photo was not saved');
   // Open again: the same ground, the same brick, still night.
   const before = JSON.stringify([await read(''), await read('.ground')]);
   await open();

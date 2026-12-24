@@ -826,6 +826,12 @@ export class BrickScene {
   private swing: { from: number; to: number; began: number } | null = null;
   private frame = 0;
   private dirty = true;
+  /** For keepSmooth: how far the drawing was eased, and how long the last pictures took. */
+  private ease = 0;
+  private slow = 0;
+  private watched = 0;
+  private drawn = 0;
+  private lastDrawn = 0;
   private disposed = false;
   private pointers = new Map<number, { x: number; y: number }>();
   private dragStart: { x: number; y: number; moved: boolean } | null = null;
@@ -1202,6 +1208,31 @@ export class BrickScene {
     this.camera.updateMatrixWorld();
   }
 
+  /**
+   * Keeps the table smooth on a slow tablet: when moving pictures come slowly for a while, it draws a little less finely.
+   * Step 1: fewer dots. Step 2: smaller shadows. Step 3: shadows follow at every third picture.
+   */
+  private keepSmooth(): void {
+    const now = performance.now();
+    const gap = now - this.lastDrawn;
+    this.lastDrawn = now;
+    if (this.ease === 3) this.renderer.shadowMap.needsUpdate = ++this.drawn % 3 === 0;
+    // A long gap is a rest between two moves, not a slow picture.
+    if (gap > 400 || this.ease === 3) return;
+    this.slow = this.slow * 0.95 + gap * 0.05;
+    if (++this.watched < 40 || this.slow < 45) return;
+    this.ease += 1;
+    this.watched = 0;
+    this.slow = 0;
+    if (this.ease === 1) this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 1.25));
+    if (this.ease === 2) {
+      this.sun.shadow.mapSize.set(1024, 1024);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    if (this.ease === 3) this.renderer.shadowMap.autoUpdate = false;
+  }
+
   private loop = () => {
     if (this.disposed) return;
     this.frame = requestAnimationFrame(this.loop);
@@ -1311,6 +1342,7 @@ export class BrickScene {
     }
     if (!this.dirty) return;
     this.dirty = false;
+    this.keepSmooth();
     this.placeCamera();
     // Characters always look at the child; vehicles keep to their road.
     for (const actor of this.actors.children) {

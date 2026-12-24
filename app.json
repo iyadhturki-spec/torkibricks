@@ -2,7 +2,7 @@
   "expo": {
     "name": "TorkiBricks",
     "slug": "torkibricks",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "torkibricks",
@@ -13,6 +13,7 @@
       "bundleIdentifier": "app.torki.bricks"
     },
     "android": {
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#FFF7E8",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

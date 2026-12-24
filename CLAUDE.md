@@ -12,3 +12,7 @@
 - Design: use `src/design` tokens and the `Chunky` slab; no stock icon packs, no gradients, no emoji as art.
 - Keep rules in `src/domain` free of React so they stay testable.
 - Before finishing: `npm test`, `npm run typecheck`. Installing packages here needs `EXPO_OFFLINE=1 npx expo install`.
+- Spoken lines are recordings. After changing a goal, praise line or listening question in either language, run
+  `npx jest tests/voiceLines` and follow `tools/voice/README.md`.
+- The first screen has one "next" card and eight doors. New content goes behind a door, not on the first screen.
+- Anything that leaves the game (codes, reports, links) sits behind `AdultGate`.
