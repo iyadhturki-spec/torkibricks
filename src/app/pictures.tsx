@@ -59,7 +59,9 @@ export default function Pictures() {
                   style={{ flexGrow: 1, flexBasis: 150, maxWidth: 240 }}
                   faceStyle={{ padding: space.md, alignItems: 'center', gap: space.sm }}>
                   <View style={{ backgroundColor: open ? tone[TIER_TONE[tier]].tint : color.paperDeep, borderRadius: 18, padding: space.sm, height: 118, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' }}>
-                    {open ? <PictureThumb picture={p} cell={11} /> : <Icon name="lock" size={34} tint={color.inkSoft} />}
+                    <View style={{ opacity: open ? 1 : 0.35 }}>
+                      <PictureThumb picture={p} cell={11} />
+                    </View>
                   </View>
                   <Txt variant="bodyBold" tint={open ? color.white : color.inkSoft}>
                     {t(`game.pictures.names.${p.id}`)}

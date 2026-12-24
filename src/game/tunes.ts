@@ -111,8 +111,8 @@ export function notesAt(tune: Tune, step: number): TuneNote[] {
 /** Which tune belongs to a screen. */
 export function tuneFor(path: string): TuneName {
   if (path.startsWith('/mission') || path.startsWith('/workshop')) return 'mission';
-  if (path.startsWith('/story')) return 'story';
-  if (path.startsWith('/world') || path.startsWith('/quest')) return 'world';
+  if (path.startsWith('/story') || path.startsWith('/adventures')) return 'story';
+  if (path.startsWith('/world') || path.startsWith('/quest') || path.startsWith('/build')) return 'world';
   if (path.startsWith('/picture') || path.startsWith('/rain')) return 'rain';
   if (path.startsWith('/island') || path.startsWith('/play') || path.startsWith('/real')) return 'play';
   return 'map';

@@ -22,8 +22,8 @@ const PEEK_MS = 2500;
 /** Rebuild a pictured model on the 3D table, placing every brick yourself. */
 export function Build3DGame({ goal, flashMs, hints, onDone }: Build3DGameProps) {
   const { t } = useT();
-  const { width } = useWindowDimensions();
-  const wide = width >= 820;
+  const { width, height } = useWindowDimensions();
+  const wide = width >= 1000 && width > height;
   const [built, setBuilt] = useState<Brick[]>([]);
   const [showGoal, setShowGoal] = useState(true);
   const [peeks, setPeeks] = useState(0);
@@ -65,8 +65,7 @@ export function Build3DGame({ goal, flashMs, hints, onDone }: Build3DGameProps) 
   });
 
   const right = matchedCount(built, goal);
-  const { height: screen } = useWindowDimensions();
-  const pic = wide ? 260 : 104;
+  const pic = wide ? 200 : 96;
   const picture = showGoal ? (
     <View style={{ direction: 'ltr', width: wide ? undefined : 150 }}>
       <BrickView items={goal.map((brick) => ({ brick, isNew: false }))} dimOld={false} height={pic} />
@@ -96,7 +95,7 @@ export function Build3DGame({ goal, flashMs, hints, onDone }: Build3DGameProps) 
   ) : null;
   // On a phone the picture sits beside its words in one short row, so the table and the bricks fit on the screen.
   const goalCard = wide ? (
-    <Chunky tone="card" style={{ width: 300 }} faceStyle={{ padding: space.md, gap: space.xs }}>
+    <Chunky tone="card" style={{ width: 230 }} faceStyle={{ padding: space.md, gap: space.xs }}>
       {showGoal ? title : null}
       {picture}
       {count}
@@ -112,10 +111,10 @@ export function Build3DGame({ goal, flashMs, hints, onDone }: Build3DGameProps) 
   );
 
   return (
-    <View style={{ flexDirection: wide ? 'row' : 'column', gap: space.md, alignItems: wide ? 'flex-start' : 'stretch' }}>
-      {goalCard}
-      <View style={{ flex: wide ? 1 : undefined }}>
-        <Builder3D colors={pieces.colors} sizes={pieces.sizes} onChange={change} locked={looking} height={wide ? 420 : Math.max(240, Math.min(320, screen - 560))} />
+    <View style={{ flex: 1, minHeight: 0, flexDirection: wide ? 'row' : 'column', gap: wide ? space.md : space.sm }}>
+      {wide ? <View>{goalCard}</View> : goalCard}
+      <View style={{ flex: 1, minHeight: 0 }}>
+        <Builder3D colors={pieces.colors} sizes={pieces.sizes} onChange={change} locked={looking} />
       </View>
     </View>
   );

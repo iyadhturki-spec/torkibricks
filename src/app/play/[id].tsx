@@ -140,7 +140,7 @@ function PlayLevel({ id }: { id: string }) {
   }
 
   return (
-    <Screen header={header}>
+    <Screen stage={isBuild} header={header}>
       {isBuild ? (
         <Build3DGame
           key={attempt}

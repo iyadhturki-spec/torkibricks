@@ -6,6 +6,7 @@
  * colour, a dot is empty, and letters of the same colour side by side form one brick (up to
  * four studs long). To add or change a picture, edit the rows: nothing else needs to change.
  */
+import { canOpen } from './open';
 import type { BrickColor } from '@/design/tokens';
 
 import { rng, seedOf } from './engine';
@@ -193,10 +194,10 @@ export function floating(pic: Picture): Slot[] {
   );
 }
 
-/** A picture opens when the one before it is finished. */
+/** A picture opens when the ones before it are finished; one of them may be left for later. */
 export function pictureOpen(stars: Record<string, number>, id: string): boolean {
   const i = PICTURES.findIndex((p) => p.id === id);
-  return i <= 0 || Boolean(stars[`pic-${PICTURES[i - 1].id}`]);
+  return i <= 0 || canOpen(stars, PICTURES.map((p) => `pic-${p.id}`), i);
 }
 
 export const pictureStars = (mistakes: number) => (mistakes <= 1 ? 3 : mistakes <= 4 ? 2 : 1);

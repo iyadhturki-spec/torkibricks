@@ -71,9 +71,10 @@ describe('Follow the picture', () => {
     for (const pic of PICTURES) expect([pic.id, floating(pic).length]).toEqual([pic.id, 0]);
   });
 
-  it('opens pictures one after the other', () => {
+  it('opens pictures in turn, with one that may be left for later', () => {
     expect(pictureOpen({}, 'steps')).toBe(true);
-    expect(pictureOpen({}, 'house')).toBe(false);
-    expect(pictureOpen({ 'pic-steps': 1 }, 'house')).toBe(true);
+    expect(pictureOpen({}, PICTURES[1].id)).toBe(true);
+    expect(pictureOpen({}, PICTURES[2].id)).toBe(false);
+    expect(pictureOpen({ 'pic-steps': 1 }, PICTURES[2].id)).toBe(true);
   });
 });

@@ -246,6 +246,7 @@ function Challenge({ scenario }: { scenario: Scenario }) {
 
   return (
     <Screen
+      stage
       header={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <IconButton icon="close" label={t('common.close')} onPress={leave} testID="shop-close" />
@@ -280,9 +281,9 @@ function Challenge({ scenario }: { scenario: Scenario }) {
           </View>
         </Chunky>
       ) : (
-        <Chunky tone="card" faceStyle={{ padding: space.md, gap: space.sm }}>
+        <Chunky tone="card" faceStyle={{ padding: space.sm, gap: space.xs }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <Torki size={64} pose="point" />
+            <Torki size={48} pose="point" />
             <View style={{ flex: 1 }}>
               <Txt variant="bodyBold" testID="shop-goal">
                 {t(`game.shop.items.${scenario.id}.goal`)}
@@ -311,7 +312,7 @@ function Challenge({ scenario }: { scenario: Scenario }) {
             showing ? (
               <View style={{ alignItems: 'center', gap: space.sm }} testID="shop-model">
                 <View style={{ width: 220, direction: 'ltr' }}>
-                  <BrickView items={scenario.goal.map((brick) => ({ brick, isNew: false }))} dimOld={false} height={170} />
+                  <BrickView items={scenario.goal.map((brick) => ({ brick, isNew: false }))} dimOld={false} height={120} />
                 </View>
                 <Txt variant="label" tint={color.inkSoft}>
                   {t('game.shop.look')}
@@ -337,7 +338,7 @@ function Challenge({ scenario }: { scenario: Scenario }) {
           ) : null}
         </Chunky>
       )}
-      <Builder3D colors={scenario.colors} sizes={scenario.sizes} kinds={scenario.kinds} fixed={scenario.given} onTop={!!scenario.seesaw} locked={showing} effect={effect} onChange={setBuilt} height={420} />
+      <Builder3D colors={scenario.colors} sizes={scenario.sizes} kinds={scenario.kinds} fixed={scenario.given} onTop={!!scenario.seesaw} locked={showing} effect={effect} onChange={setBuilt} />
     </Screen>
   );
 }

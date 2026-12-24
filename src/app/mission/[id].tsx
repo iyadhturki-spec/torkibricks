@@ -156,6 +156,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
 
   return (
     <Screen
+      stage
       header={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <IconButton icon="close" label={t('common.close')} onPress={leave} testID="mission-close" />
@@ -194,9 +195,9 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
           </View>
         </Chunky>
       ) : (
-        <Chunky tone={phase === 'bumped' ? 'warn' : 'card'} faceStyle={{ padding: space.md, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md }}>
-          <Torki size={64} pose={phase === 'bumped' ? 'listen' : 'point'} />
-          <View style={{ flex: 1, minWidth: 180 }}>
+        <Chunky tone={phase === 'bumped' ? 'warn' : 'card'} faceStyle={{ padding: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Torki size={52} pose={phase === 'bumped' ? 'listen' : 'point'} />
+          <View style={{ flex: 1 }}>
             <Txt variant="bodyBold" testID="mission-goal">
               {phase === 'bumped' ? t('game.mission.oops') : own < 0 ? t(`game.mission.goals.${mission.id}`) : t('game.shop.mine.goal')}
             </Txt>
@@ -230,8 +231,7 @@ function MissionScreen({ mission, onAgain }: { mission: Mission; onAgain: () => 
         blocked={actors}
         effect={effect}
         onChange={setBuilt}
-        locked={phase === 'won'}
-        height={440}
+        finished={phase === 'won'}
       />
     </Screen>
   );

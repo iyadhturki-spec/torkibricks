@@ -20,6 +20,11 @@ export interface Table3DProps extends Pick<Builder3DProps, 'locked' | 'fixed' | 
   spot?: { drag?: boolean };
   /** The shelf model a touch puts down, in shelf mode. */
   stampModel?: Omit<Brick, 'id'>[];
+  /** Guided building: the places the piece in the hand may go. A touch then calls `onGuide` with one of them, or -1. */
+  guides?: Omit<Brick, 'id'>[];
+  onGuide?: (index: number) => void;
+  /** Change it to let the finished model turn around and hop. */
+  party?: number;
   /** No more bricks may be added. */
   full: boolean;
   height: number;

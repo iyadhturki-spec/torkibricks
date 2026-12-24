@@ -48,6 +48,7 @@ export function Field({
   onChangeText,
   placeholder,
   maxLength = 24,
+  digits = false,
 }: {
   label: string;
   hint?: string;
@@ -55,6 +56,8 @@ export function Field({
   onChangeText: (v: string) => void;
   placeholder?: string;
   maxLength?: number;
+  /** Opens the number keyboard on phones. */
+  digits?: boolean;
 }) {
   const { rtl } = useT();
   return (
@@ -68,6 +71,7 @@ export function Field({
         placeholder={placeholder}
         placeholderTextColor={color.inkFaint}
         maxLength={maxLength}
+        inputMode={digits ? 'numeric' : undefined}
         accessibilityLabel={label}
         style={[styles.input, { textAlign: rtl ? 'right' : 'left', writingDirection: rtl ? 'rtl' : 'ltr' }]}
       />

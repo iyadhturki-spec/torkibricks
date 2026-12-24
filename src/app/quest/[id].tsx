@@ -71,6 +71,7 @@ function QuestScreen({ quest }: { quest: Quest }) {
 
   return (
     <Screen
+      stage
       header={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <IconButton icon="close" label={t('common.close')} onPress={leave} testID="quest-close" />
@@ -101,8 +102,8 @@ function QuestScreen({ quest }: { quest: Quest }) {
           </View>
         </Chunky>
       ) : (
-        <Chunky tone="card" faceStyle={{ padding: space.md, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Torki size={64} pose="point" />
+        <Chunky tone="card" faceStyle={{ padding: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <Torki size={52} pose="point" />
           <View style={{ flex: 1 }}>
             <Txt variant="bodyBold" testID="quest-goal">
               {t(`game.world.quests.${quest.id}.goal`)}
@@ -113,7 +114,7 @@ function QuestScreen({ quest }: { quest: Quest }) {
           </View>
         </Chunky>
       )}
-      <Builder3D scenery={quest.scenery} colors={ALL_COLORS} sizes={ALL_SIZES} kinds={KINDS} fixed={quest.land} water={quest.water} actors={actors} blocked={blocked} effect={effect} onChange={setBuilt} height={440} />
+      <Builder3D scenery={quest.scenery} colors={ALL_COLORS} sizes={ALL_SIZES} kinds={KINDS} fixed={quest.land} water={quest.water} actors={actors} blocked={blocked} effect={effect} onChange={setBuilt} />
     </Screen>
   );
 }

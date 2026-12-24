@@ -1,4 +1,5 @@
 import type { Brick, PieceKind } from '@/domain/challenges';
+import type { IconName } from '@/design/components/Icon';
 import type { BrickColor } from '@/design/tokens';
 
 export interface Builder3DProps {
@@ -23,6 +24,8 @@ export interface Builder3DProps {
     id: string;
     label: string;
     hint: string;
+    /** The picture on its button. */
+    icon?: IconName;
     /** A finger dragged over the table keeps calling `onSpot`. */
     drag?: boolean;
     options?: { id: string; label: string; swatch?: string }[];
@@ -31,12 +34,13 @@ export interface Builder3DProps {
   /** The child's shelf of own models: keep a copy of a build, and stamp a kept model where the table is touched. */
   /** Pieces never slide under what is on the table: they always rest on top of it. */
   onTop?: boolean;
-  shelf?: { models: Omit<Brick, 'id'>[][]; room: number; onSave: (model: Omit<Brick, 'id'>[]) => void; onRemove: (index: number) => void };
+  shelf?: { models: Omit<Brick, 'id'>[][]; /** The first ones in `models` belong to Torki: they can be used but not taken off. */ gifts?: number; room: number; onSave: (model: Omit<Brick, 'id'>[]) => void; onRemove: (index: number) => void };
   initial?: Brick[];
   onChange?: (bricks: Brick[]) => void;
   /** Lock the table, e.g. while a goal is being shown. */
   locked?: boolean;
-  height?: number;
+  /** The goal is reached: only the table is shown, without tools. */
+  finished?: boolean;
   /** Story scenes: land that cannot be moved, open water, and the characters. */
   fixed?: Brick[];
   water?: { x: number; y: number }[];
