@@ -7,7 +7,7 @@
 3. **Public contact address and privacy page.** Put `PRIVACY.md` on a web page and fill in the brackets.
 4. **Store key.** The app must be signed with a key that belongs to you. Never send that key to anyone, Claude included.
 5. **Testers.** A personal Google Play account made after 13 November 2023 must first run a closed test with at least 12 testers for 14 days in a row ([Google's page](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)). Start this early.
-6. **Price.** An app that has once been free on Google Play cannot be changed to paid. Choose paid from the first day, or keep the app free and sell one full unlock later (this must then be built).
+6. **Price: free** (decided 24 December 2026). In the Play Console choose Free. Google never lets a free app become paid; one full unlock inside the app could still be added later, and would have to be built.
 7. **iPhone and iPad** need a paid Apple developer account and a test on a real device.
 
 ## Answers for Google's forms
