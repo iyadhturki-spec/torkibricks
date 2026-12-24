@@ -39,6 +39,8 @@ Write down anything that looks wrong or feels slow, with the name of the device.
 - Where Maven Central is blocked or answers "too many requests", point it at Google's mirror
   (`https://maven-central.storage-download.googleapis.com/maven2`) in a Gradle init script: change the address of every
   repository whose url holds `repo.maven.apache.org`, for the settings, the build scripts and the projects.
+- Raise `org.gradle.jvmargs` in `android/gradle.properties` to `-Xmx6g -XX:MaxMetaspaceSize=2g`: with the standard value the
+  build runs out of memory near the end.
 - It is signed with the standard test key. The Google Play version needs its own key, so testers will have to
   remove the test app before installing the store version.
 - An Expo account (EAS, `.github/workflows/android-test-build.yml`) is only needed later, for store builds
